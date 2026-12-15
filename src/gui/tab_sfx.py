@@ -1,8 +1,9 @@
 from dataclasses import dataclass
 
-from PyQt6.QtWidgets import *
-from PyQt6.QtGui import *
-from PyQt6 import QtCore
+from Qt.QtWidgets import *
+from Qt.QtGui import *
+from Qt import QtCore
+from qt_compat import *
 
 
 from gui_misc import *
@@ -67,7 +68,7 @@ class DefineFlagsWindow(QDialog):
 
         row = 0
         for flag, desc in definedFlags:
-            label = QLabel(text=desc, alignment=QtCore.Qt.AlignmentFlag.AlignRight)
+            label = QLabel(text=desc, alignment=ALIGN_RIGHT)
             checkbox = QCheckBox()
             if flag in self.flags:
                 checkbox.setChecked(True)
@@ -133,7 +134,7 @@ class ImportSfxTab(MainTab):
         self.layout.setStretchFactor(self.sfxList, 0)
 
         # Create the scrollbar for the sound effect list
-        vsb = QScrollBar(QtCore.Qt.Orientation.Vertical)
+        vsb = QScrollBar(ORIENTATION_VERTICAL)
         self.sfxList.setVerticalScrollBar(vsb)
     
         optionsLayout = new_widget(self.layout, QVBoxLayout, spacing=5)
@@ -151,7 +152,7 @@ class ImportSfxTab(MainTab):
         defineFrame = self.create_define_frame(optionsLayout)
 
         self.infoLabel = QLabel(text="")
-        self.infoLabel.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+        self.infoLabel.setAlignment(ALIGN_CENTER)
         optionsLayout.addWidget(self.infoLabel)
 
         optionsLayout.addStretch(1)
@@ -166,16 +167,16 @@ class ImportSfxTab(MainTab):
         soundLayout = QVBoxLayout()
         soundFrame.setLayout(soundLayout)
         layout.addWidget(soundFrame)
-        soundFrame.setFrameShape(QFrame.Shape.StyledPanel)
+        soundFrame.setFrameShape(FRAME_STYLED_PANEL)
 
         # Sound name
-        soundNameLayout = new_widget(soundLayout, QHBoxLayout, alignment=QtCore.Qt.AlignmentFlag.AlignHCenter)
+        soundNameLayout = new_widget(soundLayout, QHBoxLayout, alignment=ALIGN_HCENTER)
         soundNameLabel = QLabel(text="New sound name:")
-        soundNameLayout.addWidget(soundNameLabel, alignment=QtCore.Qt.AlignmentFlag.AlignRight)
+        soundNameLayout.addWidget(soundNameLabel, alignment=ALIGN_RIGHT)
         self.soundName = QLineEdit()
         self.soundName.setText("")
         self.soundName.setFixedWidth(170)
-        soundNameLayout.addWidget(self.soundName, alignment=QtCore.Qt.AlignmentFlag.AlignLeft)
+        soundNameLayout.addWidget(self.soundName, alignment=ALIGN_LEFT)
 
         buttonLayout = new_widget(soundLayout, QHBoxLayout)
 
@@ -358,10 +359,10 @@ class ImportSfxTab(MainTab):
         editFrame.setLayout(editLayout)
         editTabs.addTab(editFrame, "Edit...")
 
-        self.instTable = GuiDynamicTable(editLayout, self.add_instrument_row, noRowsWidget = QLabel(text="This sound is empty!", alignment=QtCore.Qt.AlignmentFlag.AlignCenter), spacers=[0,3,6,8])
+        self.instTable = GuiDynamicTable(editLayout, self.add_instrument_row, noRowsWidget = QLabel(text="This sound is empty!", alignment=ALIGN_CENTER), spacers=[0,3,6,8])
 
         saveInstButton = QPushButton(text="Save...")
-        editLayout.addWidget(saveInstButton, alignment=QtCore.Qt.AlignmentFlag.AlignHCenter)
+        editLayout.addWidget(saveInstButton, alignment=ALIGN_HCENTER)
         saveInstButton.clicked.connect(self.save_instrument_edits)
 
         replaceFrame = QFrame()
@@ -493,7 +494,7 @@ class ImportSfxTab(MainTab):
                 sfxItem = QTreeWidgetItem(bankItem)
                 sfxItem.setText(0, sfx.name[1:])
                 sfxItem.sfxListEntry = SfxListEntry(sfx, i)
-                sfxItem.setFlags(sfxItem.flags() | QtCore.Qt.ItemFlag.ItemIsEditable)
+                sfxItem.setFlags(sfxItem.flags() | ITEM_IS_EDITABLE)
 
         self.sfxList.blockSignals(False)
 
@@ -533,7 +534,7 @@ class ImportSfxTab(MainTab):
             child = QTreeWidgetItem()
             child.setText(0, newChunkName)
             child.sfxListEntry = SfxListEntry(newChunk, index)
-            child.setFlags(child.flags() | QtCore.Qt.ItemFlag.ItemIsEditable)
+            child.setFlags(child.flags() | ITEM_IS_EDITABLE)
             # Insert list item
             self.selectedChannel.insertChild(index, child)
             self.update_sfx_ids(self.selectedChannel)
@@ -588,7 +589,7 @@ class ImportSfxTab(MainTab):
         self.defineLayout = QVBoxLayout()
         defineFrame.setLayout(self.defineLayout)
         layout.addWidget(defineFrame)
-        defineFrame.setFrameShape(QFrame.Shape.StyledPanel)
+        defineFrame.setFrameShape(FRAME_STYLED_PANEL)
 
         continuousLayout = new_widget(self.defineLayout, QHBoxLayout)
         continuousLayout.addWidget(QLabel(text="Continuous:"))
@@ -601,13 +602,13 @@ class ImportSfxTab(MainTab):
         self.continuousWarningLabel = QLabel(text="")
         # Set color
         palette = self.continuousWarningLabel.palette()
-        palette.setColor(QPalette.ColorRole.WindowText, COLOR_ORANGE)
+        palette.setColor(PALETTE_WINDOW_TEXT, COLOR_ORANGE)
         self.continuousWarningLabel.setPalette(palette)
 
         continuousLayout.addStretch(1)
         continuousLayout.addWidget(self.continuousWarningLabel)
 
-        self.defineTable = GuiDynamicTable(self.defineLayout, self.add_define_row, noRowsWidget = QLabel(text="This sound has no defines...", alignment=QtCore.Qt.AlignmentFlag.AlignCenter), spacers=[])
+        self.defineTable = GuiDynamicTable(self.defineLayout, self.add_define_row, noRowsWidget = QLabel(text="This sound has no defines...", alignment=ALIGN_CENTER), spacers=[])
 
         # Two buttons for adding and saving
         buttonLayout = new_widget(self.defineLayout, QHBoxLayout)
@@ -697,7 +698,7 @@ class ImportSfxTab(MainTab):
         grid.addWidget(QLabel(text="Priority:"), index, 4+offset)
 
         definePriority = QSpinBox()
-        definePriority.setAlignment(QtCore.Qt.AlignmentFlag.AlignRight)
+        definePriority.setAlignment(ALIGN_RIGHT)
         grid.addWidget(definePriority, index, 5+offset)
         definePriority.setMinimum(0)
         definePriority.setMaximum(255)
@@ -796,6 +797,6 @@ class ImportSfxTab(MainTab):
     def define_flags_open_window(self, index, button):
         self.clear_info_message()
         dialog = DefineFlagsWindow(self.mainWindow, button.flagsValue)
-        if dialog.exec():
+        if qt_exec(dialog):
             button.flagsValue = dialog.flags
             self.update_define_data(index)

@@ -1,8 +1,9 @@
 from gui_misc import *
 
-from PyQt6.QtWidgets import *
-from PyQt6.QtGui import *
-from PyQt6 import QtCore
+from Qt.QtWidgets import *
+from Qt.QtGui import *
+from Qt import QtCore
+from qt_compat import *
 
 import av
 
@@ -33,7 +34,7 @@ class ConvertAudioTab(MainTab):
         self.selectSoundFileButton = QPushButton(text="Browse...")
         self.selectSoundFileButton.clicked.connect(self.select_sound_file_button_pressed)
         selectSoundFileLayout.addWidget(self.selectSoundFileButton)
-        self.selectSoundFileButton.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        self.selectSoundFileButton.setSizePolicy(SIZE_POLICY_FIXED, SIZE_POLICY_FIXED)
 
         selectSoundFileLayout.addStretch(3)
 
@@ -50,17 +51,17 @@ class ConvertAudioTab(MainTab):
         self.channelsLabel = QLabel(text="-   ")
 
         self.inputFormatLayout.addStretch(3)
-        self.inputFormatLayout.addWidget(self.inputLabelText, alignment=QtCore.Qt.AlignmentFlag.AlignRight)
-        self.inputFormatLayout.addWidget(self.inputLabel, alignment=QtCore.Qt.AlignmentFlag.AlignLeft)
+        self.inputFormatLayout.addWidget(self.inputLabelText, alignment=ALIGN_RIGHT)
+        self.inputFormatLayout.addWidget(self.inputLabel, alignment=ALIGN_LEFT)
         self.inputFormatLayout.addStretch(1)
-        self.inputFormatLayout.addWidget(self.lengthLabelText, alignment=QtCore.Qt.AlignmentFlag.AlignRight)
-        self.inputFormatLayout.addWidget(self.lengthLabel, alignment=QtCore.Qt.AlignmentFlag.AlignLeft)
+        self.inputFormatLayout.addWidget(self.lengthLabelText, alignment=ALIGN_RIGHT)
+        self.inputFormatLayout.addWidget(self.lengthLabel, alignment=ALIGN_LEFT)
         self.inputFormatLayout.addStretch(1)
-        self.inputFormatLayout.addWidget(self.sampleRateLabelText, alignment=QtCore.Qt.AlignmentFlag.AlignRight)
-        self.inputFormatLayout.addWidget(self.sampleRateLabel, alignment=QtCore.Qt.AlignmentFlag.AlignLeft)
+        self.inputFormatLayout.addWidget(self.sampleRateLabelText, alignment=ALIGN_RIGHT)
+        self.inputFormatLayout.addWidget(self.sampleRateLabel, alignment=ALIGN_LEFT)
         self.inputFormatLayout.addStretch(1)
-        self.inputFormatLayout.addWidget(self.channelsLabelText, alignment=QtCore.Qt.AlignmentFlag.AlignRight)
-        self.inputFormatLayout.addWidget(self.channelsLabel, alignment=QtCore.Qt.AlignmentFlag.AlignLeft)
+        self.inputFormatLayout.addWidget(self.channelsLabelText, alignment=ALIGN_RIGHT)
+        self.inputFormatLayout.addWidget(self.channelsLabel, alignment=ALIGN_LEFT)
         self.inputFormatLayout.addStretch(3)
 
         self.layout.addStretch(1)
@@ -69,15 +70,15 @@ class ConvertAudioTab(MainTab):
 
         self.outputFormatLayout = new_widget(self.layout, QHBoxLayout)
         self.outputFormatLayout.addStretch(3)
-        self.outputFormatLayout.addWidget(QLabel(text="Output sample rate:"), alignment=QtCore.Qt.AlignmentFlag.AlignRight)
+        self.outputFormatLayout.addWidget(QLabel(text="Output sample rate:"), alignment=ALIGN_RIGHT)
 
         self.outputSampleRate = QLineEdit(text="")
         self.outputSampleRate.setFixedWidth(50)
         self.outputSampleRate.setValidator(QIntValidator(1, 100000))
         self.outputSampleRate.textChanged.connect(self.calculate_estimated_size)
         self.outputFormatLayout.addWidget(self.outputSampleRate)
-        self.outputSampleRate.setAlignment(QtCore.Qt.AlignmentFlag.AlignRight)
-        self.outputFormatLayout.addWidget(QLabel(text="Hz"), alignment=QtCore.Qt.AlignmentFlag.AlignLeft)
+        self.outputSampleRate.setAlignment(ALIGN_RIGHT)
+        self.outputFormatLayout.addWidget(QLabel(text="Hz"), alignment=ALIGN_LEFT)
         self.outputFormatLayout.addStretch(1)
 
         self.monoCheckbox = QCheckBox(text="Mix down to mono?")
@@ -91,20 +92,20 @@ class ConvertAudioTab(MainTab):
         self.outputPathLayout = new_widget(self.layout, QHBoxLayout)
         self.outputPathLayout.addStretch(1)
 
-        self.outputPathLayout.addWidget(QLabel(text="Output path:"), alignment=QtCore.Qt.AlignmentFlag.AlignRight)
+        self.outputPathLayout.addWidget(QLabel(text="Output path:"), alignment=ALIGN_RIGHT)
         self.outputPath = QLineEdit(text="")
         self.outputPath.setFixedWidth(300)
-        self.outputPathLayout.addWidget(self.outputPath, alignment=QtCore.Qt.AlignmentFlag.AlignLeft)
+        self.outputPathLayout.addWidget(self.outputPath, alignment=ALIGN_LEFT)
 
         self.outputBrowseButton = QPushButton(text="Browse...")
         self.outputPathLayout.addWidget(self.outputBrowseButton)
         self.outputBrowseButton.clicked.connect(self.output_browse_button_pressed)
-        self.outputBrowseButton.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        self.outputBrowseButton.setSizePolicy(SIZE_POLICY_FIXED, SIZE_POLICY_FIXED)
         self.outputPathLayout.addStretch(1)
 
         # Line 5: Estimated ROM size
         self.estimatedSizeLabel = QLabel(text="Estimated size in ROM: -")
-        self.estimatedSizeLabel.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+        self.estimatedSizeLabel.setAlignment(ALIGN_CENTER)
         self.layout.addWidget(self.estimatedSizeLabel)
 
         self.layout.addStretch(1)
@@ -114,7 +115,7 @@ class ConvertAudioTab(MainTab):
 
         # Import info
         self.infoLabel = QLabel(text="")
-        self.infoLabel.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+        self.infoLabel.setAlignment(ALIGN_CENTER)
         self.layout.addWidget(self.infoLabel)
 
         self.layout.addStretch(2)
@@ -153,11 +154,11 @@ class ConvertAudioTab(MainTab):
     # Browsing for input audio file
     def select_sound_file_button_pressed(self):
         dialog = QFileDialog()
-        dialog.setFileMode(QFileDialog.FileMode.ExistingFile)
+        dialog.setFileMode(FILE_MODE_EXISTING_FILE)
         # Accept any audio file
         dialog.setNameFilter("Audio files (*.wav *.mp3 *.ogg *.flac *.aiff *.aif *.aifc)")
-        dialog.setViewMode(QFileDialog.ViewMode.Detail)
-        if dialog.exec() == QFileDialog.DialogCode.Accepted:
+        dialog.setViewMode(FILE_VIEW_DETAIL)
+        if qt_exec(dialog) == DIALOG_ACCEPTED:
             self.inputFile = dialog.selectedFiles()[0]
 
             # Attempt to open audio file
@@ -212,16 +213,16 @@ class ConvertAudioTab(MainTab):
     # Browsing for output path
     def output_browse_button_pressed(self):
         dialog = QFileDialog()
-        dialog.setFileMode(QFileDialog.FileMode.AnyFile)
+        dialog.setFileMode(FILE_MODE_ANY_FILE)
         dialog.setNameFilter("AIFF files (*.aiff)")
-        dialog.setViewMode(QFileDialog.ViewMode.Detail)
-        dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
+        dialog.setViewMode(FILE_VIEW_DETAIL)
+        dialog.setAcceptMode(FILE_ACCEPT_SAVE)
         if os.path.isdir(os.path.dirname(self.outputPath.text())):
             # Auto navigate to directory
             dialog.setDirectory(os.path.dirname(self.outputPath.text()))
         # Set file name
         dialog.selectFile(os.path.basename(self.outputPath.text()))
-        if dialog.exec() == QFileDialog.DialogCode.Accepted:
+        if qt_exec(dialog) == DIALOG_ACCEPTED:
             self.outputPath.setText(dialog.selectedFiles()[0])
 
 

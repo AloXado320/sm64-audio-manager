@@ -1,9 +1,10 @@
 import os
 
 
-from PyQt6.QtWidgets import *
-from PyQt6.QtGui import *
-from PyQt6 import QtCore
+from Qt.QtWidgets import *
+from Qt.QtGui import *
+from Qt import QtCore
+from qt_compat import *
 
 
 from gui_misc import *
@@ -37,7 +38,7 @@ class StreamedMusicTab(MainTab):
         self.layout.setStretchFactor(self.seqList, 0)
 
         # Create the scrollbar for the sequence list
-        vsb = QScrollBar(QtCore.Qt.Orientation.Vertical)
+        vsb = QScrollBar(ORIENTATION_VERTICAL)
         self.seqList.setVerticalScrollBar(vsb)
 
         optionsLayout = new_widget(self.layout, QVBoxLayout, spacing=5)
@@ -53,7 +54,7 @@ class StreamedMusicTab(MainTab):
         importWidget, self.importButton = add_centered_button_to_layout(optionsLayout, "Import!", self.import_pressed)
 
         self.infoLabel = QLabel(text="")
-        self.infoLabel.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+        self.infoLabel.setAlignment(ALIGN_CENTER)
         optionsLayout.addWidget(self.infoLabel)
 
         optionsLayout.addStretch(1)
@@ -70,7 +71,7 @@ class StreamedMusicTab(MainTab):
     # Create the frame for specifying panning for each channel
     def create_panning_frame(self, layout):
         panningFrame = QFrame()
-        panningFrame.setFrameShape(QFrame.Shape.StyledPanel)
+        panningFrame.setFrameShape(FRAME_STYLED_PANEL)
         panningLayout = QVBoxLayout()
         panningFrame.setLayout(panningLayout)
         layout.addWidget(panningFrame)
@@ -96,7 +97,7 @@ class StreamedMusicTab(MainTab):
         panningLabel = QLabel("Pan: 0")
         panningLayout.addWidget(panningLabel)
 
-        panningSlider = QSlider(QtCore.Qt.Orientation.Horizontal)
+        panningSlider = QSlider(ORIENTATION_HORIZONTAL)
         panningSlider.setRange(-63, 63)
         panningSlider.setValue(0)
         panningSlider.setFixedWidth(200)
@@ -121,45 +122,45 @@ class StreamedMusicTab(MainTab):
     # Create the frame for sequence name, sequence filename, soundbank name and sample name
     def create_names_frame(self, layout):
         nameFrame = QFrame()
-        nameFrame.setFrameShape(QFrame.Shape.StyledPanel)
+        nameFrame.setFrameShape(FRAME_STYLED_PANEL)
         nameLayout = QVBoxLayout()
         nameFrame.setLayout(nameLayout)
         layout.addWidget(nameFrame)
     
-        nameWidgetLayout = new_widget(nameLayout, QGridLayout, alignment=QtCore.Qt.AlignmentFlag.AlignHCenter)
+        nameWidgetLayout = new_widget(nameLayout, QGridLayout, alignment=ALIGN_HCENTER)
 
         # Sequence name
         self.sequenceNameLabel = QLabel(text="Sequence name:")
-        nameWidgetLayout.addWidget(self.sequenceNameLabel, 0, 0, alignment=QtCore.Qt.AlignmentFlag.AlignRight)
+        nameWidgetLayout.addWidget(self.sequenceNameLabel, 0, 0, alignment=ALIGN_RIGHT)
         self.sequenceName = QLineEdit()
         self.sequenceName.setText("")
         self.sequenceName.setFixedWidth(170)
-        nameWidgetLayout.addWidget(self.sequenceName, 0, 1, alignment=QtCore.Qt.AlignmentFlag.AlignLeft)
+        nameWidgetLayout.addWidget(self.sequenceName, 0, 1, alignment=ALIGN_LEFT)
 
         # Sequence filename
         self.sequenceFilenameLabel = QLabel(text="Sequence filename:")
-        nameWidgetLayout.addWidget(self.sequenceFilenameLabel, 1, 0, alignment=QtCore.Qt.AlignmentFlag.AlignRight)
+        nameWidgetLayout.addWidget(self.sequenceFilenameLabel, 1, 0, alignment=ALIGN_RIGHT)
         self.sequenceFilename = QLineEdit()
         self.sequenceFilename.setText("")
         self.sequenceFilename.setFixedWidth(170)
         self.sequenceFilename.textChanged.connect(self.sequence_filename_changed)
-        nameWidgetLayout.addWidget(self.sequenceFilename, 1, 1, alignment=QtCore.Qt.AlignmentFlag.AlignLeft)
+        nameWidgetLayout.addWidget(self.sequenceFilename, 1, 1, alignment=ALIGN_LEFT)
 
         # Soundbank name
         self.soundbankNameLabel = QLabel(text="Soundbank name:")
-        nameWidgetLayout.addWidget(self.soundbankNameLabel, 2, 0, alignment=QtCore.Qt.AlignmentFlag.AlignRight)
+        nameWidgetLayout.addWidget(self.soundbankNameLabel, 2, 0, alignment=ALIGN_RIGHT)
         self.soundbankName = QLineEdit()
         self.soundbankName.setText("")
         self.soundbankName.setFixedWidth(170)
-        nameWidgetLayout.addWidget(self.soundbankName, 2, 1, alignment=QtCore.Qt.AlignmentFlag.AlignLeft)
+        nameWidgetLayout.addWidget(self.soundbankName, 2, 1, alignment=ALIGN_LEFT)
 
         # Sample name
         self.sampleNameLabel = QLabel(text="Sample name:")
-        nameWidgetLayout.addWidget(self.sampleNameLabel, 3, 0, alignment=QtCore.Qt.AlignmentFlag.AlignRight)
+        nameWidgetLayout.addWidget(self.sampleNameLabel, 3, 0, alignment=ALIGN_RIGHT)
         self.sampleName = QLineEdit()
         self.sampleName.setText("")
         self.sampleName.setFixedWidth(170)
-        nameWidgetLayout.addWidget(self.sampleName, 3, 1, alignment=QtCore.Qt.AlignmentFlag.AlignLeft)
+        nameWidgetLayout.addWidget(self.sampleName, 3, 1, alignment=ALIGN_LEFT)
 
         return nameFrame
 

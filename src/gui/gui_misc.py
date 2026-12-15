@@ -1,8 +1,9 @@
 import sys
 import os
-from PyQt6.QtWidgets import *
-from PyQt6.QtGui import *
-from PyQt6 import QtCore
+from Qt.QtWidgets import *
+from Qt.QtGui import *
+from Qt import QtCore
+from qt_compat import *
 
 import threading
 import playsound3
@@ -40,7 +41,7 @@ class MainTab(QWidget):
             return
         self.infoLabel.setText(text)
         palette = self.infoLabel.palette()
-        palette.setColor(QPalette.ColorRole.WindowText, color)
+        palette.setColor(PALETTE_WINDOW_TEXT, color)
         self.infoLabel.setPalette(palette)
 
     def clear_info_message(self):
@@ -68,7 +69,7 @@ def add_centered_button_to_layout(layout, text, func):
     button = QPushButton(text=text)
     if func is not None:
         button.clicked.connect(func)
-    button.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+    button.setSizePolicy(SIZE_POLICY_FIXED, SIZE_POLICY_FIXED)
     newLayout.addWidget(button)
     newLayout.addStretch(1)
 
@@ -88,13 +89,13 @@ def new_widget(layout, layoutType, alignment=None, spacing=None):
     return newLayout
 
 def grid_add_spacer(grid, row, column):
-    spacerItem = QSpacerItem(0, 0, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+    spacerItem = QSpacerItem(0, 0, SIZE_POLICY_EXPANDING, SIZE_POLICY_MINIMUM)
     grid.addItem(spacerItem, row, column)
 
 
 def fix_checkbox_palette(box):
     palette = box.palette()
-    palette.setColor(QPalette.ColorRole.Base, box.parentWidget().palette().color(QPalette.ColorRole.Button))
+    palette.setColor(PALETTE_BASE, box.parentWidget().palette().color(PALETTE_BUTTON))
     box.setPalette(palette)
 
 def play_temp_sound(path):

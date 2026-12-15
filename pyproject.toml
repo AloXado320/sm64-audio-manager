@@ -8,5 +8,6 @@ dependencies = [
     "av>=16.0.1",
     "playsound3>=3.2.8",
     "pyqt6>=6.10.0",
+    "Qt.py>=2.0.7",
     "soundfile>=0.13.1",
 ]

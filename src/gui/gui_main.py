@@ -18,9 +18,10 @@ from tab_convert import *
 from tab_sfx import *
 from tab_soundbank import *
 
-from PyQt6.QtWidgets import *
-from PyQt6.QtGui import *
-from PyQt6 import QtCore
+from Qt.QtWidgets import *
+from Qt.QtGui import *
+from Qt import QtCore
+from qt_compat import *
 
 app = QApplication(sys.argv)
 
@@ -49,7 +50,7 @@ class MainWindow(QWidget):
         self.bottomBar = DecompBar(self)
         self.layout.addWidget(self.bottomBar)
         self.layout.setStretchFactor(self.bottomBar, 0)
-        self.layout.setAlignment(self.bottomBar, QtCore.Qt.AlignmentFlag.AlignBottom)
+        self.layout.setAlignment(self.bottomBar, ALIGN_BOTTOM)
 
 
     # Destroy the current layout and load a new one
@@ -67,7 +68,7 @@ class MainWindow(QWidget):
     def create_no_dir_set_page(self):
         # Create a label in the middle of the window
         self.noDirSetLabel = QLabel(text="No decomp directory chosen...")
-        self.noDirSetLabel.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+        self.noDirSetLabel.setAlignment(ALIGN_CENTER)
         self.layout.insertWidget(0, self.noDirSetLabel)
         self.layout.setStretchFactor(self.noDirSetLabel, 1)
 
@@ -78,7 +79,7 @@ class MainWindow(QWidget):
 
         palette = QPalette()
         # Set button palette to window palette
-        palette.setColor(QPalette.ColorRole.Button, palette.color(QPalette.ColorRole.Window))
+        palette.setColor(PALETTE_BUTTON, palette.color(PALETTE_WINDOW))
         self.tabWidget.setPalette(palette)
         self.chunkDict = ChunkDictionary(decomp)
 
@@ -123,9 +124,9 @@ class DecompBar(QFrame):
         self.setDecompFolder.clicked.connect(change_decomp_folder)
         self.layout.addWidget(self.setDecompFolder)
         self.layout.setStretchFactor(self.setDecompFolder, 1)
-        self.layout.setAlignment(self.setDecompFolder, QtCore.Qt.AlignmentFlag.AlignLeft)
+        self.layout.setAlignment(self.setDecompFolder, ALIGN_LEFT)
 
-        self.setFrameShape(QFrame.Shape.StyledPanel)
+        self.setFrameShape(FRAME_STYLED_PANEL)
 
     # Add border
     def paintEvent(self, event):
@@ -151,8 +152,8 @@ def save_persistent():
 def change_decomp_folder():
     global decomp
     dialog = QFileDialog(window)
-    dialog.setFileMode(QFileDialog.FileMode.Directory)
-    if dialog.exec() == QFileDialog.DialogCode.Accepted:
+    dialog.setFileMode(FILE_MODE_DIRECTORY)
+    if qt_exec(dialog) == DIALOG_ACCEPTED:
         folder = dialog.selectedFiles()[0]
         try:
             validate_decomp(folder)
@@ -174,4 +175,4 @@ icon = QIcon()
 icon.addFile("src/gui/icon.ico", QtCore.QSize(32, 32))
 window.setWindowIcon(icon)
 window.show()
-sys.exit(app.exec())
+sys.exit(qt_exec(app))

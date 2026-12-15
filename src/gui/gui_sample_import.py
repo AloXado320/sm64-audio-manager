@@ -4,9 +4,10 @@ from misc import *
 
 from dataclasses import dataclass
 import soundfile as sf
-from PyQt6.QtWidgets import *
-from PyQt6.QtGui import *
-from PyQt6 import QtCore
+from Qt.QtWidgets import *
+from Qt.QtGui import *
+from Qt import QtCore
+from qt_compat import *
 
 @dataclass
 class SoundFrameWidgets:
@@ -23,7 +24,7 @@ def create_sound_frame(layout, setAudioFile, includeSize):
     soundLayout = QVBoxLayout()
     soundFrame.setLayout(soundLayout)
     layout.addWidget(soundFrame)
-    soundFrame.setFrameShape(QFrame.Shape.StyledPanel)
+    soundFrame.setFrameShape(FRAME_STYLED_PANEL)
 
     # First line: Widget for sound selection
     selectSoundFileLayout = new_widget(soundLayout, QGridLayout)
@@ -61,7 +62,7 @@ def create_sound_frame(layout, setAudioFile, includeSize):
     loopInfoLayout.addWidget(loopBeginLabel)
 
     loopBegin = QLineEdit()
-    loopBegin.setAlignment(QtCore.Qt.AlignmentFlag.AlignRight)
+    loopBegin.setAlignment(ALIGN_RIGHT)
     loopBegin.setMaximumWidth(80)
     loopBegin.setText("")
     loopBegin.setValidator(QIntValidator())
@@ -75,7 +76,7 @@ def create_sound_frame(layout, setAudioFile, includeSize):
     loopInfoLayout.addWidget(loopEndLabel)
 
     loopEnd = QLineEdit()
-    loopEnd.setAlignment(QtCore.Qt.AlignmentFlag.AlignRight)
+    loopEnd.setAlignment(ALIGN_RIGHT)
     loopEnd.setMaximumWidth(80)
     loopEnd.setText("")
     loopEnd.setValidator(QIntValidator())
@@ -123,10 +124,10 @@ def reset_selected_file(soundFrameWidgets):
 def select_sound_file(soundFrameWidgets, path):
     if path is None:
         dialog = QFileDialog()
-        dialog.setFileMode(QFileDialog.FileMode.ExistingFile)
+        dialog.setFileMode(FILE_MODE_EXISTING_FILE)
         dialog.setNameFilter("AIFF files (*.aiff)")
-        dialog.setViewMode(QFileDialog.ViewMode.Detail)
-        if dialog.exec() == QFileDialog.DialogCode.Accepted:
+        dialog.setViewMode(FILE_VIEW_DETAIL)
+        if qt_exec(dialog) == DIALOG_ACCEPTED:
             path = dialog.selectedFiles()[0]
 
     try:

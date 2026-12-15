@@ -1,6 +1,7 @@
-from PyQt6.QtWidgets import *
-from PyQt6.QtGui import *
-from PyQt6 import QtCore
+from Qt.QtWidgets import *
+from Qt.QtGui import *
+from Qt import QtCore
+from qt_compat import *
 
 from gui_misc import *
 from gui_sample_import import *
@@ -28,7 +29,7 @@ class SoundbankTab(MainTab):
         self.soundbankList.setFixedWidth(250)
         self.layout.addWidget(self.soundbankList)
         self.layout.setStretchFactor(self.soundbankList, 0)
-        vsb = QScrollBar(QtCore.Qt.Orientation.Vertical)
+        vsb = QScrollBar(ORIENTATION_VERTICAL)
         self.soundbankList.setVerticalScrollBar(vsb)
 
         self.soundbanks = scan_all_soundbanks(self.decomp)
@@ -59,20 +60,20 @@ class SoundbankTab(MainTab):
         self.sampleFrame = QFrame()
         sampleLayout = QVBoxLayout(self.sampleFrame)
         optionsLayout.addWidget(self.sampleFrame)
-        self.sampleFrame.setFrameShape(QFrame.Shape.StyledPanel)
+        self.sampleFrame.setFrameShape(FRAME_STYLED_PANEL)
         self.sampleFrame.setLayout(sampleLayout)
         self.create_sample_frame(False)
 
         optionsLayout.addStretch(1)
         referenceLabel = QLabel(text="Referenced in sound effects:")
         optionsLayout.addWidget(referenceLabel)
-        noRowsLabel = QLabel(text="No instrument selected...", alignment=QtCore.Qt.AlignmentFlag.AlignCenter)
+        noRowsLabel = QLabel(text="No instrument selected...", alignment=ALIGN_CENTER)
         self.referenceFrame = GuiDynamicTable(optionsLayout, self.add_reference, noRowsLabel)
-        self.referenceFrame.setFrameShape(QFrame.Shape.StyledPanel)
+        self.referenceFrame.setFrameShape(FRAME_STYLED_PANEL)
         optionsLayout.addStretch(1)
 
         self.infoLabel = QLabel(text="")
-        self.infoLabel.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+        self.infoLabel.setAlignment(ALIGN_CENTER)
         optionsLayout.addWidget(self.infoLabel)
         optionsLayout.addStretch(1)
 
@@ -86,7 +87,7 @@ class SoundbankTab(MainTab):
         instrumentLayout = QHBoxLayout()
         instrumentFrame.setLayout(instrumentLayout)
         layout.addWidget(instrumentFrame)
-        instrumentFrame.setFrameShape(QFrame.Shape.StyledPanel)
+        instrumentFrame.setFrameShape(FRAME_STYLED_PANEL)
 
         instrumentLayout.addStretch(1)
         insertBelowButton = QPushButton(text="Insert below")
@@ -172,10 +173,10 @@ class SoundbankTab(MainTab):
 
     def create_dividing_line(self):
         dividingLine = QFrame()
-        dividingLine.setFrameShape(QFrame.Shape.HLine)
+        dividingLine.setFrameShape(FRAME_HLINE)
         # Match color of StyledPanel
         palette = dividingLine.palette()
-        palette.setColor(QPalette.ColorRole.WindowText, palette.color(QPalette.ColorRole.Dark))
+        palette.setColor(PALETTE_WINDOW_TEXT, palette.color(PALETTE_DARK))
         dividingLine.setPalette(palette)
         return dividingLine
 
@@ -400,7 +401,7 @@ class SoundbankTab(MainTab):
                 self.selectedInstrument.oldtext = newName
                 self.selectedInstrument.setText(0, newName)
                 # Mark as editable
-                self.selectedInstrument.setFlags(self.selectedInstrument.flags() | QtCore.Qt.ItemFlag.ItemIsEditable)
+                self.selectedInstrument.setFlags(self.selectedInstrument.flags() | ITEM_IS_EDITABLE)
 
             save_instrument_data(self.decomp, self.selectedSoundbank.text(0), self.selectedInstrument.text(0), instData)
             self.update_sample_data()
@@ -441,14 +442,14 @@ class SoundbankTab(MainTab):
             item = QTreeWidgetItem(self.soundbankList)
             item.setText(0, soundbank)
             item.oldtext = soundbank
-            item.setFlags(item.flags() | QtCore.Qt.ItemFlag.ItemIsEditable)
+            item.setFlags(item.flags() | ITEM_IS_EDITABLE)
             instruments = get_instruments(self.decomp, soundbank)
             for instrument in instruments:
                 child = QTreeWidgetItem(item)
                 if instrument is not None:
                     child.setText(0, instrument)
                     child.oldtext = instrument
-                    child.setFlags(item.flags() | QtCore.Qt.ItemFlag.ItemIsEditable)
+                    child.setFlags(item.flags() | ITEM_IS_EDITABLE)
                 else:
                     child.setText(0, "<Empty>")
 
