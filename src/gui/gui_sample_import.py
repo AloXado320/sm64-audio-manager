@@ -3,7 +3,7 @@ append_parent_dir()
 from misc import *
 
 from dataclasses import dataclass
-import soundfile as sf
+
 from Qt.QtWidgets import *
 from Qt.QtGui import *
 from Qt import QtCore

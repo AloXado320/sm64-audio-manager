@@ -86,23 +86,59 @@ class MainWindow(QWidget):
         self.layout.insertWidget(0, self.tabWidget)
         self.layout.setStretchFactor(self.tabWidget, 1)
         self.tabs = []
+        self.lazyTabs = {}
+        self.pendingAudioFile = None
+
+        self.tabWidget.currentChanged.connect(self.ensure_tab)
 
         self.add_tab(ImportSfxTab, "Sound Effects")
         self.add_tab(SoundbankTab, "Instruments")
         self.add_tab(ConvertAudioTab, "Convert Audio")
         self.add_tab(StreamedMusicTab, "Streamed Music")
 
+        self.ensure_tab(0)
 
-    # Add a new tab to the main page notebook
+
+    # Add a tab placeholder; the tab is only built once it is shown.
+    # Building every tab upfront is slow because each one scans the decomp.
     def add_tab(self, tabClass, text):
-        newTab = tabClass(self, decomp)
-        self.tabWidget.addTab(newTab, text)
-        self.tabs.append(newTab)
+        container = QWidget()
+        containerLayout = QVBoxLayout()
+        containerLayout.setContentsMargins(0, 0, 0, 0)
+        container.setLayout(containerLayout)
+
+        loadingLabel = QLabel(text="Loading...", alignment=ALIGN_CENTER)
+        containerLayout.addWidget(loadingLabel)
+
+        index = self.tabWidget.addTab(container, text)
+        self.lazyTabs[index] = (tabClass, containerLayout, loadingLabel)
+        self.tabs.append(None)
+
+
+    # Build a lazy tab the first time it is selected
+    def ensure_tab(self, index):
+        lazyTab = self.lazyTabs.pop(index, None)
+        if lazyTab is None:
+            return
+
+        tabClass, containerLayout, loadingLabel = lazyTab
+        tab = tabClass(self, decomp)
+
+        containerLayout.removeWidget(loadingLabel)
+        loadingLabel.deleteLater()
+        containerLayout.addWidget(tab)
+        self.tabs[index] = tab
+
+        # Apply an audio file that was selected before this tab existed
+        if self.pendingAudioFile is not None:
+            tab.set_audio_file(self.pendingAudioFile)
 
 
     def set_all_audio_files(self, path):
+        self.pendingAudioFile = path
         for tab in self.tabs:
-            tab.set_audio_file(path)
+            if tab is not None:
+                tab.set_audio_file(path)
 
     def write_seq00(self):
         self.chunkDict.trim_chunks()

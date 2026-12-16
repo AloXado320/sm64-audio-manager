@@ -5,7 +5,6 @@ from Qt.QtGui import *
 from Qt import QtCore
 from qt_compat import *
 
-import av
 
 class ConvertAudioTab(MainTab):
     # Create the regular page for converting audio
@@ -153,6 +152,8 @@ class ConvertAudioTab(MainTab):
 
     # Browsing for input audio file
     def select_sound_file_button_pressed(self):
+        import av
+
         dialog = QFileDialog()
         dialog.setFileMode(FILE_MODE_EXISTING_FILE)
         # Accept any audio file
@@ -228,6 +229,8 @@ class ConvertAudioTab(MainTab):
 
     # Convert audio
     def convert_pressed(self):
+        import av
+
         # Check if output path is valid
         if not os.path.isdir(os.path.dirname(self.outputPath.text())):
             os.makedirs(os.path.dirname(self.outputPath.text()))

@@ -6,6 +6,8 @@ This is a GUI and command line tool for importing and managing instruments, soun
 
 ## How to Open
 
+The first launch creates a Python virtual environment and installs the dependencies. Later launches reuse that environment, so they start much faster.
+
 ### Windows
 
 Run the file named  `windows.bat`. If Python is not already installed on your system, it will be installed first. This will open up the GUI for the tool. Alternatively, you can run `src/gui/gui_main.py` from the command line or from a Python IDE.

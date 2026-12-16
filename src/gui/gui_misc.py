@@ -6,9 +6,7 @@ from Qt import QtCore
 from qt_compat import *
 
 import threading
-import playsound3
 import tempfile
-import soundfile as sf
 
 
 COLOR_WHITE = QColor(255, 255, 255)
@@ -99,13 +97,19 @@ def fix_checkbox_palette(box):
     box.setPalette(palette)
 
 def play_temp_sound(path):
+    import playsound3
+
     playsound3.playsound(path)
     os.remove(path)
 
 def play_sound_tuned(samplePath, tuning=0):
+    import playsound3
+
     if tuning == 0:
         threading.Thread(target=playsound3.playsound, args=(samplePath,), daemon=True).start()
         return
+
+    import soundfile as sf
 
     pitchFactor = 2 ** (tuning / 12)
     with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:

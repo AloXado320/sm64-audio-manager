@@ -1,7 +1,7 @@
 from gui_misc import *
 
 from dataclasses import dataclass
-import soundfile as sf
+
 from Qt.QtWidgets import *
 from Qt.QtGui import *
 from Qt import QtCore

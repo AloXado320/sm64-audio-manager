@@ -1,7 +1,17 @@
+import importlib
 import os
-import soundfile as sf
 import json
 import re
+
+
+class _LazySoundFile:
+    """Import soundfile only once an audio file is actually opened."""
+
+    def __getattr__(self, name):
+        return getattr(importlib.import_module("soundfile"), name)
+
+
+sf = _LazySoundFile()
 
 class AudioManagerException(Exception):
     pass

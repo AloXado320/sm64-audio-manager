@@ -532,6 +532,8 @@ class SoundbankTab(MainTab):
         self.insert_new_instrument(index)
 
     def play_temp_sound(self, path):
+        import playsound3
+
         playsound3.playsound(path)
         os.remove(path)
 

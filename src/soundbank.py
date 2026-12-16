@@ -4,7 +4,6 @@ import json
 import math
 
 from misc import *
-import soundfile as sf
 
 def tuning_float_to_semitones(tuning, samplePath):
     sampleRate = sf.info(samplePath).samplerate
