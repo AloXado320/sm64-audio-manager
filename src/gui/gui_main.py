@@ -94,7 +94,7 @@ class MainWindow(QWidget):
         self.add_tab(ImportSfxTab, "Sound Effects")
         self.add_tab(SoundbankTab, "Instruments")
         self.add_tab(ConvertAudioTab, "Convert Audio")
-        self.add_tab(StreamedMusicTab, "Streamed Music")
+        self.add_tab(MusicTab, "Music")
 
         self.ensure_tab(0)
 
@@ -205,7 +205,7 @@ def change_decomp_folder():
 
 window = MainWindow()
 window.setWindowTitle("SM64 Audio Manager")
-window.resize(700, 450)
+window.resize(950, 650)
 # Set icon
 icon = QIcon()
 icon.addFile("src/gui/icon.ico", QtCore.QSize(32, 32))

@@ -189,6 +189,104 @@ def scan_all_sequences(decomp):
 
     return allSeqs
 
+# Find the sequences.json key belonging to a sequence ID
+def find_sequence_key(sequencesData, seqId):
+    prefix = "%02X" % seqId
+    for key in sequencesData:
+        if len(key) < 2 or key[:2].upper() != prefix:
+            continue
+        try:
+            if int(key[:2], 16) == seqId:
+                return key
+        except ValueError:
+            continue
+    return None
+
+# Get the list of sound banks used by a sequence
+def get_sequence_banks(decomp, sequenceKey):
+    sequencesPath = os.path.join(decomp, "sound", "sequences.json")
+    data = load_json(sequencesPath)
+    element = data.get(sequenceKey)
+    if isinstance(element, list):
+        return list(element)
+    if isinstance(element, dict):
+        return list(element.get("banks", []))
+    return []
+
+# Change the first (default) sound bank of a sequence
+def set_sequence_primary_bank(decomp, sequenceKey, bankName):
+    validate_name(bankName, "soundbank name")
+    bankPath = os.path.join(decomp, "sound", "sound_banks", bankName + ".json")
+    if not os.path.exists(bankPath):
+        raise AudioManagerException("Soundbank '%s' does not exist" % bankName)
+
+    sequencesPath = os.path.join(decomp, "sound", "sequences.json")
+    data = load_json(sequencesPath)
+    element = data.get(sequenceKey)
+    if isinstance(element, list):
+        if element:
+            element[0] = bankName
+        else:
+            element.append(bankName)
+    elif isinstance(element, dict):
+        banks = element.get("banks")
+        if not isinstance(banks, list):
+            banks = element["banks"] = []
+        if banks:
+            banks[0] = bankName
+        else:
+            banks.append(bankName)
+    else:
+        raise AudioManagerException("Sequence '%s' has no sound bank list" % sequenceKey)
+
+    with open(sequencesPath, "w") as jsonFile:
+        json.dump(data, jsonFile, indent=4)
+
+# Rename a sequence without changing its ID. newFilename is the part after "<ID>_".
+# newName is the enum name in seq_ids.h, if it should change too.
+def rename_sequence(decomp, seqId, newFilename, newName=None):
+    validate_name(newFilename, "sequence filename")
+    if newName is not None:
+        validate_name(newName, "sequence name")
+
+    sequencesPath = os.path.join(decomp, "sound", "sequences.json")
+    data = load_json(sequencesPath)
+    oldKey = find_sequence_key(data, seqId)
+    if oldKey is None:
+        raise AudioManagerException("Sequence 0x%02X was not found" % seqId)
+
+    newKey = "%02X_%s" % (seqId, newFilename)
+    if newKey != oldKey:
+        if newKey in data:
+            raise AudioManagerException("Sequence '%s' already exists" % newKey)
+
+        sequenceDir = os.path.join(decomp, "sound", "sequences", "us")
+        oldFile = os.path.join(sequenceDir, oldKey + ".m64")
+        newFile = os.path.join(sequenceDir, newKey + ".m64")
+        if not os.path.exists(oldFile):
+            raise AudioManagerException("Sequence file '%s.m64' was not found" % oldKey)
+        if os.path.exists(newFile):
+            raise AudioManagerException("Sequence file '%s.m64' already exists" % newKey)
+        os.rename(oldFile, newFile)
+
+        renamedData = {}
+        for key, value in data.items():
+            renamedData[newKey if key == oldKey else key] = value
+        with open(sequencesPath, "w") as jsonFile:
+            json.dump(renamedData, jsonFile, indent=4)
+
+    if newName is not None:
+        seqIdsPath = os.path.join(decomp, "include", "seq_ids.h")
+        seqTable = load_table(seqIdsPath, "enum SeqId")
+        if seqTable is None or seqId >= len(seqTable):
+            raise AudioManagerException("Could not read the sequence table")
+
+        if seqTable[seqId][0] != newName:
+            seqTable[seqId] = (newName, "0x%02X" % seqId)
+            save_table(seqIdsPath, "enum SeqId", seqTable)
+
+    return newKey
+
 # Locate and load a C table from a file
 def load_table(tablePath, tableIdentifier):
     with open(tablePath, "r") as f:

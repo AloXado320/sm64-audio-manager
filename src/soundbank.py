@@ -159,6 +159,42 @@ def soundbank_get_sfx_index(decomp, soundbankName):
         return -1
     return sfxBanks.index(soundbankName)
 
+# Split a soundbank name into its numeric ID prefix and optional name
+def split_bank_name(name):
+    prefix, separator, suffix = name.partition("_")
+    if separator:
+        try:
+            int(prefix, 16)
+            return prefix, suffix
+        except ValueError:
+            return "", name
+    try:
+        int(name, 16)
+        return name, ""
+    except ValueError:
+        return "", name
+
+# Keep a soundbank's numeric ID prefix when only its name is edited.
+# For example, editing "01_terrain" to "mud" produces "01_mud", and
+# editing "00" to "terrain" produces "00_terrain".
+def normalize_bank_name(oldName, newName):
+    oldPrefix, _ = split_bank_name(oldName)
+    if oldPrefix == "":
+        return newName
+
+    newPrefix, newSuffix = split_bank_name(newName)
+    if newPrefix != "":
+        suffix = newSuffix
+    else:
+        suffix = newName
+
+    if newName.lower() == oldPrefix.lower():
+        suffix = ""
+
+    if suffix == "":
+        return oldPrefix
+    return oldPrefix + "_" + suffix
+
 def rename_soundbank(decomp, oldSoundbank, newSoundbank):
     validate_name(newSoundbank, "soundbank name")
     if os.path.exists(os.path.join(decomp, "sound", "sound_banks", f"{newSoundbank}.json")):

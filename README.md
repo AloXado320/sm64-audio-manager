@@ -18,12 +18,12 @@ Run the script named `linux.sh`. This will also install Python and open the GUI.
 
 ## Using the Tool
 
-When the tool opens, you will be prompted to select your decomp folder. Upon doing so, you will be able to switch between four tabs: **Sound Effects**, **Instruments**, **Convert Audio** and **Streamed Music**.
+When the tool opens, you will be prompted to select your decomp folder. Upon doing so, you will be able to switch between four tabs: **Sound Effects**, **Instruments**, **Convert Audio** and **Music**.
 
 * **Sound Effects:** Allows you to manage sound effects automatically, allowing you to create sound effects using instruments from the instrument banks and manage `SOUND_<>` defines to be used with `play_sound` and similar functions.
 * **Instruments:** Allows you to manage the instrument banks used in the game, allowing you to import new samples and define new instruments in either sound effect banks or music banks.
 * **Convert Audio:** Allows you to convert any format of audio file into an AIFF file that can be easily imported as either a sample for an instrument/sound effect or as a streamed music track. Also allows you to resample at a different sample rate and mix down to a mono sample.
-* **Streamed Music:** Allows you to manage streamed music tracks, allowing you to import a single audio file as a music track to play in the background.
+* **Music:** Allows you to manage music sequences, preview and rename existing ones or change their sound bank, and import new streamed music tracks.
 
 
 Here is a basic tutorial on the workflow required to simply add a new sound effect to the game, followed by more in-depth tutorials on the additional features each tab provides.
@@ -65,7 +65,7 @@ Finally, to be able to use the sound effect ingame, it must have at least one de
 ## Instruments Tab
 ### Instrument list:
 * Select the currently focused bank and instrument from the list on the left of the window.
-* Both banks and instruments can be double-clicked to rename them.
+* Both banks and instruments can be double-clicked to rename them. Bank renaming keeps the numeric ID prefix, so renaming `01_terrain` to `mud` produces `01_mud` (and adding a name to `00` produces `00_<name>`).
 ### Add/remove instruments:
 * **Insert below/above**: Creates a new `<Empty>` instrument in the currently selected bank.
 * **Delete**: Deletes the current instrument. This option can only be used either if the instrument is in a music bank, or if the instrument is not used by any sound effects. Deleting an instrument in a sound effect bank will shift all instrument IDs in `00_sound_player.s` automatically. Deleting an instrument in a music bank will **NOT** shift IDs and will cause any sequences using that bank to potentially break.
@@ -84,16 +84,23 @@ Finally, to be able to use the sound effect ingame, it must have at least one de
 ### Output options:
 * Choose an output sample rate (anything higher than 32000Hz is unnecessary) and optionally mix down for mono (required for sound effects but not for streamed music).
 * Choose an output path and press **Convert!** to convert the audio file. This will automatically select the converted file in the other tabs.
-## Streamed Music Tab
+## Music Tab
 ### Sequence list:
-* Select the sequence to replace on the left of the window, or select the `Add new sequence...` entry to create a new one. Replacing vanilla sequences can potentially cause issues with the build system so making new tracks is preferred.
-### Select audio file:
-* Select an AIFF audio file to be used as the streamed music track. The estimated size in ROM will be displayed. Note that ROMs cannot exceed 64MB in total so be wary of importing large audio files. Size can be decreased by reducing sample rate or by mixing down to mono, at the cost of audio quality.
-### Panning:
+* Select the sequence to edit or replace on the left of the window, or select the `Add new sequence...` entry to create a new one. Replacing vanilla sequences can potentially cause issues with the build system so making new tracks is preferred.
+### Sequence Music:
+This section edits an existing sequence.
+* Change **Sequence filename** (the part after the numeric ID) and press **Save changes** to rename the `.m64` file and its entry in `sound/sequences.json`. The numeric ID is never changed, so `03_level_grass` can become `03_level_mud`.
+* The **Soundbank name** box lists the existing banks in `sound/sound_banks`; choosing one and pressing **Save changes** makes it the sequence's default bank.
+* Changing **Sequence name** updates the matching entry in `include/seq_ids.h` when you save.
+* **Preview length** sets how many seconds to render. Press **Play** to preview the selected sequence, or **Stop** to stop it.
+* Previewing uses [libaseq](src/lib/libaseq) through the native shared library. This repository only includes the Python bindings, so place `libaseq.dll`, `libaseq.so` or `libaseq.dylib` in `src/lib/libaseq/lib/`, or set the `LIBASEQ_LIBRARY` environment variable to its full path. If the library is missing, the tab still works and shows a message when you press **Play**.
+### Streamed Music:
+This section imports a new streamed track (or replaces the selected sequence).
+* Select an AIFF audio file and optionally set its loop points. The estimated size in ROM will be displayed. Note that ROMs cannot exceed 64MB in total so be wary of importing large audio files. Size can be decreased by reducing sample rate or by mixing down to mono, at the cost of audio quality.
+#### Panning:
 * Edit the panning for each channel that the track uses. For mono tracks this will default to 0, and for stereo tracks it will default to -63 (left) and 64 (right).
-### Names:
+#### Names:
 * Select the names that the exported data will use. The sequence name will be what is used to play the track ingame. Note that when replacing vanilla sequences, it is advised not to change the sequence name or sequence filename to avoid build issues.
-
 * Press **Import!** to import the streamed music track.
 
 

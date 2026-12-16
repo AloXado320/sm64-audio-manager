@@ -29,6 +29,8 @@ ITEM_IS_EDITABLE = _enum(QtCore.Qt, "ItemFlag", "ItemIsEditable")
 ORIENTATION_HORIZONTAL = _enum(QtCore.Qt, "Orientation", "Horizontal")
 ORIENTATION_VERTICAL = _enum(QtCore.Qt, "Orientation", "Vertical")
 
+WAIT_CURSOR = _enum(QtCore.Qt, "CursorShape", "WaitCursor")
+
 # QPalette.ColorRole
 PALETTE_WINDOW = _enum(QtGui.QPalette, "ColorRole", "Window")
 PALETTE_WINDOW_TEXT = _enum(QtGui.QPalette, "ColorRole", "WindowText")
@@ -39,6 +41,7 @@ PALETTE_DARK = _enum(QtGui.QPalette, "ColorRole", "Dark")
 # QFrame.Shape
 FRAME_STYLED_PANEL = _enum(QtWidgets.QFrame, "Shape", "StyledPanel")
 FRAME_HLINE = _enum(QtWidgets.QFrame, "Shape", "HLine")
+FRAME_NO_FRAME = _enum(QtWidgets.QFrame, "Shape", "NoFrame")
 
 # QSizePolicy.Policy
 SIZE_POLICY_FIXED = _enum(QtWidgets.QSizePolicy, "Policy", "Fixed")

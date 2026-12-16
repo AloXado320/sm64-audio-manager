@@ -12,9 +12,12 @@ from gui_sample_import import *
 append_parent_dir()
 from misc import *
 from main import *
+from soundbank import *
+from seq_preview import SequencePreview
 
-class StreamedMusicTab(MainTab):
-    # Create the regular page for importing sequences
+
+class MusicTab(MainTab):
+    # Create the music page: edit existing sequences and import new ones
     def create_page(self):
         self.sequences = scan_all_sequences(self.decomp)
         self.currentSeqId = 0
@@ -32,7 +35,6 @@ class StreamedMusicTab(MainTab):
 
         self.load_seq_list()
         self.seqList.setCurrentItem(self.seqList.topLevelItem(0))
-
         self.seqList.itemSelectionChanged.connect(self.seqlist_selection_changed)
         self.layout.addWidget(self.seqList)
         self.layout.setStretchFactor(self.seqList, 0)
@@ -41,33 +43,178 @@ class StreamedMusicTab(MainTab):
         vsb = QScrollBar(ORIENTATION_VERTICAL)
         self.seqList.setVerticalScrollBar(vsb)
 
-        optionsLayout = new_widget(self.layout, QVBoxLayout, spacing=5)
-        optionsLayout.addStretch(1)
+        # Right side: a scrollable panel with the two sections
+        optionsContent = QWidget()
+        optionsLayout = QVBoxLayout()
+        optionsLayout.setContentsMargins(8, 8, 8, 8)
+        optionsLayout.setSpacing(8)
+        optionsContent.setLayout(optionsLayout)
 
-        self.soundFrameWidgets = create_sound_frame(optionsLayout, self.set_audio_file, True)
-        panningFrame = self.create_panning_frame(optionsLayout)
-        nameFrame = self.create_names_frame(optionsLayout)
+        self.optionsScroll = QScrollArea()
+        self.optionsScroll.setWidgetResizable(True)
+        self.optionsScroll.setFrameShape(FRAME_NO_FRAME)
+        self.optionsScroll.setWidget(optionsContent)
+        self.layout.addWidget(self.optionsScroll, 1)
 
-        optionsLayout.addStretch(1)
+        self.sequenceMusicGroup = self.create_sequence_music_frame()
+        optionsLayout.addWidget(self.sequenceMusicGroup, 0)
 
-        # Import button
-        importWidget, self.importButton = add_centered_button_to_layout(optionsLayout, "Import!", self.import_pressed)
+        streamedMusicGroup = self.create_streamed_music_frame()
+        optionsLayout.addWidget(streamedMusicGroup, 1)
 
         self.infoLabel = QLabel(text="")
         self.infoLabel.setAlignment(ALIGN_CENTER)
         optionsLayout.addWidget(self.infoLabel)
 
-        optionsLayout.addStretch(1)
-
-        self.toggableWidgets = (
-            panningFrame,
-            nameFrame,
-            importWidget,
-        )
+        self.preview = SequencePreview(self, self.preview_state_changed)
+        self.audioOptionsEnabled = False
 
         self.toggle_import_options(False)
 
-    
+
+    # Create the "Sequence Music" section for editing an existing sequence
+    def create_sequence_music_frame(self):
+        group = QGroupBox("Sequence Music")
+        groupLayout = QVBoxLayout()
+        group.setLayout(groupLayout)
+
+        grid = new_widget(groupLayout, QGridLayout, alignment=ALIGN_HCENTER)
+
+        # Sequence name
+        grid.addWidget(QLabel(text="Sequence name:"), 0, 0, alignment=ALIGN_RIGHT)
+        self.seqMusicName = QLineEdit()
+        self.seqMusicName.setText("")
+        self.seqMusicName.setFixedWidth(170)
+        grid.addWidget(self.seqMusicName, 0, 1, alignment=ALIGN_LEFT)
+
+        # Sequence filename
+        grid.addWidget(QLabel(text="Sequence filename:"), 1, 0, alignment=ALIGN_RIGHT)
+        self.seqMusicFilename = QLineEdit()
+        self.seqMusicFilename.setText("")
+        self.seqMusicFilename.setFixedWidth(170)
+        self.seqMusicFilename.textChanged.connect(lambda: self.sequence_filename_changed(self.seqMusicFilename.text()))
+        grid.addWidget(self.seqMusicFilename, 1, 1, alignment=ALIGN_LEFT)
+
+        # Soundbank name
+        grid.addWidget(QLabel(text="Soundbank name:"), 2, 0, alignment=ALIGN_RIGHT)
+        self.seqMusicBank = QComboBox()
+        self.seqMusicBank.setFixedWidth(170)
+        self.refresh_bank_names(self.seqMusicBank)
+        grid.addWidget(self.seqMusicBank, 2, 1, alignment=ALIGN_LEFT)
+
+        # Save changes
+        self.saveSequenceButton = QPushButton(text="Save changes")
+        self.saveSequenceButton.clicked.connect(self.save_sequence_changes)
+        groupLayout.addWidget(self.saveSequenceButton, alignment=ALIGN_HCENTER)
+
+        # Preview controls
+        previewLayout = new_widget(groupLayout, QHBoxLayout)
+        previewLayout.addStretch(1)
+        previewLayout.addWidget(QLabel(text="Preview length:"))
+        self.previewLength = QSpinBox()
+        self.previewLength.setRange(1, 300)
+        self.previewLength.setValue(20)
+        self.previewLength.setSuffix(" s")
+        previewLayout.addWidget(self.previewLength)
+        previewLayout.addStretch(1)
+
+        self.playButton = QPushButton(text="Play")
+        self.playButton.clicked.connect(self.play_preview)
+        previewLayout.addWidget(self.playButton)
+        previewLayout.addStretch(1)
+
+        self.stopButton = QPushButton(text="Stop")
+        self.stopButton.clicked.connect(self.stop_preview)
+        previewLayout.addWidget(self.stopButton)
+        previewLayout.addStretch(1)
+
+        return group
+
+
+    # Create the "Streamed Music" section for importing a new sequence
+    def create_streamed_music_frame(self):
+        group = QGroupBox("Streamed Music")
+        groupLayout = QVBoxLayout()
+        group.setLayout(groupLayout)
+
+        columns = QHBoxLayout()
+        groupLayout.addLayout(columns)
+
+        # Left: audio file and loop settings
+        leftLayout = QVBoxLayout()
+        columns.addLayout(leftLayout, 0)
+        self.soundFrameWidgets = create_sound_frame(leftLayout, self.set_audio_file, True)
+        leftLayout.addStretch(1)
+
+        # Right: panning and names
+        rightLayout = QVBoxLayout()
+        columns.addLayout(rightLayout, 1)
+        panningFrame = self.create_panning_frame(rightLayout)
+        namesFrame = self.create_stream_names_frame(rightLayout)
+        rightLayout.addStretch(1)
+
+        # Import button
+        importWidget, self.importButton = add_centered_button_to_layout(groupLayout, "Import!", self.import_pressed)
+        self.streamMusicWidgets = (panningFrame, namesFrame, importWidget)
+
+        return group
+
+
+    # Create the frame with the names used when importing a streamed track
+    def create_stream_names_frame(self, layout):
+        nameFrame = QFrame()
+        nameFrame.setFrameShape(FRAME_STYLED_PANEL)
+        nameLayout = QVBoxLayout()
+        nameFrame.setLayout(nameLayout)
+        layout.addWidget(nameFrame)
+
+        grid = new_widget(nameLayout, QGridLayout, alignment=ALIGN_HCENTER)
+
+        # Sequence name
+        grid.addWidget(QLabel(text="Sequence name:"), 0, 0, alignment=ALIGN_RIGHT)
+        self.streamName = QLineEdit()
+        self.streamName.setText("")
+        self.streamName.setFixedWidth(170)
+        grid.addWidget(self.streamName, 0, 1, alignment=ALIGN_LEFT)
+
+        # Sequence filename
+        grid.addWidget(QLabel(text="Sequence filename:"), 1, 0, alignment=ALIGN_RIGHT)
+        self.streamFilename = QLineEdit()
+        self.streamFilename.setText("")
+        self.streamFilename.setFixedWidth(170)
+        self.streamFilename.textChanged.connect(lambda: self.sequence_filename_changed(self.streamFilename.text()))
+        grid.addWidget(self.streamFilename, 1, 1, alignment=ALIGN_LEFT)
+
+        # Soundbank name
+        grid.addWidget(QLabel(text="Soundbank name:"), 2, 0, alignment=ALIGN_RIGHT)
+        self.streamBank = QComboBox()
+        self.streamBank.setEditable(True)
+        self.streamBank.setFixedWidth(170)
+        self.refresh_bank_names(self.streamBank)
+        grid.addWidget(self.streamBank, 2, 1, alignment=ALIGN_LEFT)
+
+        # Sample name
+        grid.addWidget(QLabel(text="Sample name:"), 3, 0, alignment=ALIGN_RIGHT)
+        self.streamSampleName = QLineEdit()
+        self.streamSampleName.setText("")
+        self.streamSampleName.setFixedWidth(170)
+        grid.addWidget(self.streamSampleName, 3, 1, alignment=ALIGN_LEFT)
+
+        return nameFrame
+
+
+    # Reload the list of existing sound banks in a combo box
+    def refresh_bank_names(self, combo, selected=None):
+        if selected is None:
+            selected = combo.currentText()
+
+        combo.blockSignals(True)
+        combo.clear()
+        combo.addItems(scan_all_soundbanks(self.decomp))
+        combo.setCurrentText(selected)
+        combo.blockSignals(False)
+
+
     # Create the frame for specifying panning for each channel
     def create_panning_frame(self, layout):
         panningFrame = QFrame()
@@ -100,7 +247,7 @@ class StreamedMusicTab(MainTab):
         panningSlider = QSlider(ORIENTATION_HORIZONTAL)
         panningSlider.setRange(-63, 63)
         panningSlider.setValue(0)
-        panningSlider.setFixedWidth(200)
+        panningSlider.setFixedWidth(150)
         panningSlider.valueChanged.connect(self.panning_changed)
         panningLayout.addWidget(panningSlider)
         panningLayout.addStretch(1)
@@ -119,56 +266,35 @@ class StreamedMusicTab(MainTab):
             self.create_panning_row()
 
 
-    # Create the frame for sequence name, sequence filename, soundbank name and sample name
-    def create_names_frame(self, layout):
-        nameFrame = QFrame()
-        nameFrame.setFrameShape(FRAME_STYLED_PANEL)
-        nameLayout = QVBoxLayout()
-        nameFrame.setLayout(nameLayout)
-        layout.addWidget(nameFrame)
-    
-        nameWidgetLayout = new_widget(nameLayout, QGridLayout, alignment=ALIGN_HCENTER)
-
-        # Sequence name
-        self.sequenceNameLabel = QLabel(text="Sequence name:")
-        nameWidgetLayout.addWidget(self.sequenceNameLabel, 0, 0, alignment=ALIGN_RIGHT)
-        self.sequenceName = QLineEdit()
-        self.sequenceName.setText("")
-        self.sequenceName.setFixedWidth(170)
-        nameWidgetLayout.addWidget(self.sequenceName, 0, 1, alignment=ALIGN_LEFT)
-
-        # Sequence filename
-        self.sequenceFilenameLabel = QLabel(text="Sequence filename:")
-        nameWidgetLayout.addWidget(self.sequenceFilenameLabel, 1, 0, alignment=ALIGN_RIGHT)
-        self.sequenceFilename = QLineEdit()
-        self.sequenceFilename.setText("")
-        self.sequenceFilename.setFixedWidth(170)
-        self.sequenceFilename.textChanged.connect(self.sequence_filename_changed)
-        nameWidgetLayout.addWidget(self.sequenceFilename, 1, 1, alignment=ALIGN_LEFT)
-
-        # Soundbank name
-        self.soundbankNameLabel = QLabel(text="Soundbank name:")
-        nameWidgetLayout.addWidget(self.soundbankNameLabel, 2, 0, alignment=ALIGN_RIGHT)
-        self.soundbankName = QLineEdit()
-        self.soundbankName.setText("")
-        self.soundbankName.setFixedWidth(170)
-        nameWidgetLayout.addWidget(self.soundbankName, 2, 1, alignment=ALIGN_LEFT)
-
-        # Sample name
-        self.sampleNameLabel = QLabel(text="Sample name:")
-        nameWidgetLayout.addWidget(self.sampleNameLabel, 3, 0, alignment=ALIGN_RIGHT)
-        self.sampleName = QLineEdit()
-        self.sampleName.setText("")
-        self.sampleName.setFixedWidth(170)
-        nameWidgetLayout.addWidget(self.sampleName, 3, 1, alignment=ALIGN_LEFT)
-
-        return nameFrame
-
-
-    # Switch between having all options enabled or disabled
+    # Switch between having the import options enabled or disabled
     def toggle_import_options(self, enabled):
-        for widget in self.toggableWidgets:
-            widget.setEnabled(enabled)
+        self.audioOptionsEnabled = enabled
+        self.update_enabled_state()
+
+
+    # Enable the controls that apply to the current selection
+    def update_enabled_state(self):
+        existing = self.currentSeqId > 0
+        self.sequenceMusicGroup.setEnabled(existing)
+
+        for widget in self.streamMusicWidgets:
+            widget.setEnabled(self.audioOptionsEnabled)
+
+        if hasattr(self, "preview"):
+            self.set_preview_buttons(self.preview.is_playing())
+
+
+    def set_preview_buttons(self, playing):
+        existing = self.currentSeqId > 0
+        self.playButton.setEnabled(existing and not playing)
+        self.stopButton.setEnabled(existing and playing)
+
+
+    def preview_state_changed(self, playing):
+        self.set_preview_buttons(playing)
+        if not playing and self.infoLabel.text() == "Playing preview...":
+            self.clear_info_message()
+
 
     # Import a sequence into decomp
     def import_pressed(self):
@@ -188,33 +314,38 @@ class StreamedMusicTab(MainTab):
                 replace = str(self.currentSeqId)
 
             import_audio(self.decomp, self.chosenSamplePath, replace,
-                    self.sequenceName.text(), self.sequenceFilename.text(), self.soundbankName.text(), self.sampleName.text(),
+                    self.streamName.text(), self.streamFilename.text(), self.streamBank.currentText(), self.streamSampleName.text(),
                     self.soundFrameWidgets.doLoop.isChecked(), loopBegin, loopEnd, panning)
+
             if replace is None:
                 # If not replacing, add a new sequence to the view and select it
-                self.sequences.append((self.sequenceFilename.text(), self.sequenceName.text()))
+                self.sequences.append((self.streamFilename.text(), self.streamName.text()))
                 self.currentSeqId = len(self.sequences)
             else:
                 # If replacing, change the text of the selected sequence in the view
-                self.sequences[self.currentSeqId-1] = (self.sequenceFilename.text(), self.sequenceName.text())
+                self.sequences[self.currentSeqId-1] = (self.streamFilename.text(), self.streamName.text())
+
             id = self.currentSeqId
             self.load_seq_list()
             self.currentSeqId = id
             self.seqList.setCurrentItem(self.seqList.topLevelItem(self.currentSeqId))
+            self.refresh_bank_names(self.streamBank, self.streamBank.currentText())
+            self.refresh_bank_names(self.seqMusicBank, self.seqMusicBank.currentText())
             self.set_info_message("Success!", COLOR_GREEN)
         except AudioManagerException as e:
             # Error encountered, echo the error message
             self.set_info_message("Error: " + str(e), COLOR_RED)
+
 
     def set_audio_file(self, path):
         try:
             path = select_sound_file(self.soundFrameWidgets, path)
         except AudioManagerException as e:
             # Invalid AIFF file
-            self.sequenceName.setText("")
-            self.sequenceFilename.setText("")
-            self.soundbankName.setText("")
-            self.sampleName.setText("")
+            self.streamName.setText("")
+            self.streamFilename.setText("")
+            self.streamBank.setCurrentText("")
+            self.streamSampleName.setText("")
             self.toggle_import_options(False)
             self.set_info_message("Error: " + str(e), COLOR_RED)
             return
@@ -236,13 +367,13 @@ class StreamedMusicTab(MainTab):
 
         # Initialise other data fields
         filename = os.path.splitext(os.path.basename(self.chosenSamplePath))[0].replace(' ', '_')
-        self.sequenceName.setText("SEQ_%s" % filename.upper())
+        self.streamName.setText("SEQ_%s" % filename.upper())
         # If a vanilla sequence, don't change the sequence filename to be safe
         if not (self.currentSeqId > 0 and self.currentSeqId <= 0x22):
-            self.sequenceFilename.setText("%s" % filename.lower())
+            self.streamFilename.setText("%s" % filename.lower())
 
-        self.soundbankName.setText("%s" % filename.lower())
-        self.sampleName.setText("%s" % filename.lower())
+        self.streamBank.setCurrentText("%s" % filename.lower())
+        self.streamSampleName.setText("%s" % filename.lower())
 
         # Enable all options
         self.toggle_import_options(True)
@@ -254,43 +385,127 @@ class StreamedMusicTab(MainTab):
             label.setText("Pan: %d" % slider.value())
 
 
-    # Update the warning message when the sequence filename is changed
-    def sequence_filename_changed(self, *args):
+    # Update the warning message when a sequence filename is changed
+    def sequence_filename_changed(self, text):
         if self.currentSeqId > 0 and self.currentSeqId <= 0x22:
-            if self.sequences[self.currentSeqId-1][0] != self.sequenceFilename.text():
+            if self.sequences[self.currentSeqId-1][0] != text:
                 self.set_info_message("Warning: Changing vanilla sequence filenames can cause build issues.", COLOR_ORANGE)
             else:
                 self.clear_info_message()
 
 
-    # When a new sequence is selected, update some of the info on the right
+    # When a new sequence is selected, update the fields of both sections
     def seqlist_selection_changed(self):
         id = int(self.seqList.currentIndex().row())
-        self.currentSeqId = id
         if id == -1:
             self.currentSeqId = 0
+            self.update_enabled_state()
             return
 
+        self.currentSeqId = id
+
+        # Stop a preview belonging to the previously selected sequence
+        if hasattr(self, "preview"):
+            self.preview.stop()
+
         if id != 0:
-            self.sequenceName.setText(self.sequences[id-1][1])
-            self.sequenceFilename.setText(self.sequences[id-1][0])
+            key = "%02X_%s" % (id, self.sequences[id-1][0])
+            name = self.sequences[id-1][1]
+            filename = self.sequences[id-1][0]
+            banks = get_sequence_banks(self.decomp, key)
+            bank = banks[0] if banks else ""
+
+            self.seqMusicName.setText(name)
+            self.seqMusicFilename.setText(filename)
+            self.seqMusicBank.setCurrentText(bank)
+
+            self.streamName.setText(name)
+            self.streamFilename.setText(filename)
+            self.streamBank.setCurrentText(bank)
+            self.streamSampleName.setText("")
         else:
             self.clear_info_message()
+            self.seqMusicName.setText("")
+            self.seqMusicFilename.setText("")
+            self.seqMusicBank.setCurrentText("")
             if self.chosenSamplePath is not None:
                 filename = os.path.splitext(os.path.basename(self.chosenSamplePath))[0].replace(' ', '_')
-                self.sequenceName.setText("SEQ_%s" % filename.upper())
-                self.sequenceFilename.setText("%s" % filename.lower())
+                self.streamName.setText("SEQ_%s" % filename.upper())
+                self.streamFilename.setText("%s" % filename.lower())
+
+        self.update_enabled_state()
+
+
+    # Show the rendered preview of the selected sequence
+    def play_preview(self):
+        if self.currentSeqId <= 0:
+            return
+
+        key = "%02X_%s" % (self.currentSeqId, self.sequences[self.currentSeqId-1][0])
+        seconds = self.previewLength.value()
+        self.clear_info_message()
+        self.set_info_message("Rendering preview...", COLOR_WHITE)
+
+        QApplication.setOverrideCursor(WAIT_CURSOR)
+        QApplication.processEvents()
+        try:
+            self.preview.play(self.decomp, key, seconds)
+        except Exception as e:
+            self.preview.stop()
+            self.set_info_message("Error: " + str(e), COLOR_RED)
+            self.update_enabled_state()
+            return
+        finally:
+            QApplication.restoreOverrideCursor()
+
+        self.set_info_message("Playing preview...", COLOR_GREEN)
+        self.set_preview_buttons(True)
+
+
+    def stop_preview(self):
+        self.preview.stop()
+        self.clear_info_message()
+        self.update_enabled_state()
+
+
+    # Rename the selected sequence and/or change its default sound bank
+    def save_sequence_changes(self):
+        id = self.currentSeqId
+        if id <= 0:
+            return
+
+        try:
+            self.clear_info_message()
+            newFilename = self.seqMusicFilename.text().strip()
+            newName = self.seqMusicName.text().strip()
+
+            newKey = rename_sequence(self.decomp, id, newFilename, newName)
+
+            bankName = self.seqMusicBank.currentText().strip()
+            if bankName:
+                set_sequence_primary_bank(self.decomp, newKey, bankName)
+
+            self.sequences[id-1] = (newFilename, newName)
+            self.load_seq_list()
+            self.currentSeqId = id
+            self.seqList.setCurrentItem(self.seqList.topLevelItem(id))
+            self.refresh_bank_names(self.seqMusicBank, bankName)
+            self.refresh_bank_names(self.streamBank, self.streamBank.currentText())
+            self.set_info_message("Saved!", COLOR_GREEN)
+        except AudioManagerException as e:
+            self.set_info_message("Error: " + str(e), COLOR_RED)
 
 
     # Reload the sequence list widget
     def load_seq_list(self):
-        # Check if the sequence list tree widget is already loaded and clear it
-        if len(self.seqList.children()) > 0:
-            self.seqList.clear()
-        
+        self.seqList.blockSignals(True)
+        self.seqList.clear()
+
         item = QTreeWidgetItem(self.seqList)
         item.setText(0, "Add new sequence...")
 
         for i, seq in enumerate(self.sequences):
             item = QTreeWidgetItem(self.seqList)
             item.setText(0, "0x%02X - %s" % (i+1,seq[0]))
+
+        self.seqList.blockSignals(False)

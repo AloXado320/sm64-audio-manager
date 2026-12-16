@@ -454,14 +454,26 @@ class SoundbankTab(MainTab):
                     child.setText(0, "<Empty>")
 
 
+    def set_soundbank_item_text(self, item, text):
+        self.soundbankList.blockSignals(True)
+        item.setText(0, text)
+        self.soundbankList.blockSignals(False)
+
     def soundbank_name_changed(self, soundbankItem):
         try:
-            name = soundbankItem.text(0)
-            rename_soundbank(self.decomp, soundbankItem.oldtext, name)
-            self.soundbanks[self.soundbanks.index(soundbankItem.oldtext)] = name
+            oldName = soundbankItem.oldtext
+            name = normalize_bank_name(oldName, soundbankItem.text(0))
+            if name != soundbankItem.text(0):
+                # Show the normalized name without re-triggering itemChanged
+                self.set_soundbank_item_text(soundbankItem, name)
+            if name == oldName:
+                return
+
+            rename_soundbank(self.decomp, oldName, name)
+            self.soundbanks[self.soundbanks.index(oldName)] = name
             soundbankItem.oldtext = name
         except AudioManagerException as e:
-            soundbankItem.setText(0, soundbankItem.oldtext)
+            self.set_soundbank_item_text(soundbankItem, soundbankItem.oldtext)
             self.set_info_message("Error: " + str(e), COLOR_RED)
 
     def instrument_name_changed(self, instrumentItem):
