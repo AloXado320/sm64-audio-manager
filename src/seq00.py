@@ -10,6 +10,85 @@ CHUNK_TYPE_ENVELOPE = 4
 
 ENTRY_CHUNK = "sequence_start"
 
+# Version macros used when resolving #ifdef blocks. The tool targets the US
+# decomp, so US is defined and the other versions are not.
+VERSION_DEFINES = {
+    "VERSION_US": 1,
+    "_LANGUAGE_ASSEMBLY": 1,
+}
+
+
+# Evaluate a preprocessor expression such as "defined(VERSION_SH) || 0"
+def _eval_preprocessor_expr(expr, defines):
+    def replace_defined(match):
+        name = match.group(1) or match.group(2)
+        return "1" if name in defines else "0"
+
+    expr = re.sub(r"\bdefined\s*\(\s*([A-Za-z_]\w*)\s*\)", replace_defined, expr)
+    expr = re.sub(r"\bdefined\s+([A-Za-z_]\w*)", replace_defined, expr)
+
+    def replace_ident(match):
+        name = match.group(0)
+        if name in ("and", "or", "not"):
+            return name
+        return str(defines.get(name, 0))
+
+    expr = re.sub(r"\b[A-Za-z_]\w*\b", replace_ident, expr)
+    expr = expr.replace("&&", " and ").replace("||", " or ")
+    expr = re.sub(r"!(?!=)", " not ", expr)
+
+    try:
+        return bool(eval(expr, {"__builtins__": {}}, {}))
+    except Exception:
+        return False
+
+
+# Return (directive, expression) for a conditional directive, otherwise None
+def _parse_conditional(line):
+    if not line.startswith("#"):
+        return None
+
+    directive = line[1:].strip()
+    match = re.match(r"([A-Za-z_]\w*)\s*(.*)$", directive)
+    if not match:
+        return None
+
+    name, rest = match.group(1), match.group(2).strip()
+    if name not in ("if", "ifdef", "ifndef", "elif", "else", "endif"):
+        return None
+    return name, rest.split("//")[0].strip()
+
+
+# Update the conditional stack for one directive
+def _update_conditionals(name, rest, condStack, defines):
+    if name in ("if", "ifdef", "ifndef"):
+        parentActive = condStack[-1][2] if condStack else True
+        if name == "ifdef":
+            value = rest in defines
+        elif name == "ifndef":
+            value = rest not in defines
+        else:
+            value = _eval_preprocessor_expr(rest, defines)
+        condStack.append([parentActive, value, parentActive and value])
+    elif name == "elif":
+        if not condStack:
+            return
+        parentActive, taken, _ = condStack[-1]
+        if taken:
+            condStack[-1][2] = False
+        else:
+            value = _eval_preprocessor_expr(rest, defines)
+            condStack[-1][1] = value
+            condStack[-1][2] = parentActive and value
+    elif name == "else":
+        if condStack:
+            parentActive, taken, _ = condStack[-1]
+            condStack[-1][1] = True
+            condStack[-1][2] = parentActive and not taken
+    elif name == "endif":
+        if condStack:
+            condStack.pop()
+
 referenceCommands = (
     # Command            Has params    Has return   Expected type         Target type (None for end)
     ("seq_jump",         0,        False,       CHUNK_TYPE_SEQUENCE,      CHUNK_TYPE_SEQUENCE),
@@ -38,10 +117,11 @@ referenceCommands = (
 )
 
 class ReferenceCommand:
-    def __init__(self, commandID, param=None, reference=None):
+    def __init__(self, commandID, param=None, reference=None, active=True):
         self.commandID = commandID
         self.param = param
         self.reference = reference
+        self.active = active
 
         # Reference will either be None (no reference), a string (unresolved reference), or a Chunk (resolved reference)
         if type(reference) == str:
@@ -84,8 +164,9 @@ class ReferenceCommand:
                 raise ValueError("Error: Could not find chunk " + self.reference)
 
 class BankCommand:
-    def __init__(self, bank):
+    def __init__(self, bank, active=True):
         self.bank = bank
+        self.active = active
 
     #def __repr__(self):
     #    return self.get_str()
@@ -94,10 +175,11 @@ class BankCommand:
         return "chan_setbank %d" % self.bank
 
 class InstrCommand:
-    def __init__(self, isLayer, instrument):
+    def __init__(self, isLayer, instrument, active=True):
         self.isLayer = isLayer
         self.bank = None
         self.instrument = instrument
+        self.active = active
 
     # def __repr__(self):
     #     return self.get_str()
@@ -127,12 +209,13 @@ class SequencePlayerChunk:
         child.parents.append(self)
 
     # Add line, return if it means the end of the chunk
-    def add_line(self, line):
+    def add_line(self, line, active=True):
         # Check if line contains a reference command
         lineSplit = line.split(" ")
         for i, (cmd, params, hasReturn, expectedType, targetType) in enumerate(referenceCommands):
             if lineSplit[0] == cmd:
-                self.type = expectedType
+                if active:
+                    self.type = expectedType
                 j = 1
                 param = None
                 reference = None
@@ -146,16 +229,16 @@ class SequencePlayerChunk:
                 if params == 2:
                     param = (param, lineSplit[j])
 
-                ref = ReferenceCommand(i, param, reference)
+                ref = ReferenceCommand(i, param, reference, active=active)
                 self.lines.append(ref)
                 return not hasReturn
         # Check if line is an instrument command
         if lineSplit[0] == "layer_setinstr" or lineSplit[0] == "chan_setinstr":
             if int(lineSplit[1], 0) < 0x7F: # 7F and up are special cases
-                self.lines.append(InstrCommand(lineSplit[0] == "layer_setinstr", int(lineSplit[1], 0)))
+                self.lines.append(InstrCommand(lineSplit[0] == "layer_setinstr", int(lineSplit[1], 0), active=active))
                 return False
         elif lineSplit[0] == "chan_setbank":
-            self.lines.append(BankCommand(int(lineSplit[1], 0)))
+            self.lines.append(BankCommand(int(lineSplit[1], 0), active=active))
             return False
         # If not, just add the line as a string
         self.lines.append(line)
@@ -182,14 +265,15 @@ class SequencePlayerChunk:
         for line in self.lines:
             if type(line) == ReferenceCommand:
                 # Check for any reference commands that point to layers
-                if line.reference is not None and line.reference is not self and referenceCommands[line.commandID][4] == CHUNK_TYPE_LAYER:
+                if line.active and line.reference is not None and line.reference is not self and referenceCommands[line.commandID][4] == CHUNK_TYPE_LAYER:
                     line.reference.resolve_instruments(bankcmd, checked)
                     checkedChildren.add(line.reference)
             elif type(line) == InstrCommand:
-                if bankcmd is not None:
+                if line.active and bankcmd is not None:
                     line.bank = bankcmd
             elif type(line) == BankCommand:
-                bankcmd = line
+                if line.active:
+                    bankcmd = line
 
         # Children that do not have reference commands are fallthrough
         # so resolve at the end
@@ -209,7 +293,7 @@ class SequencePlayerChunk:
         if self.type != CHUNK_TYPE_CHANNEL and self.type != CHUNK_TYPE_LAYER:
             return commands
         for line in self.lines:
-            if type(line) == InstrCommand:
+            if type(line) == InstrCommand and line.active:
                 commands.add(line)
         for child in self.children:
             commands.update(child.get_instrument_commands(checked))
@@ -230,7 +314,7 @@ class SequencePlayerChunk:
 
         checkedChildren = set()
         for line in self.lines:
-            if type(line) == ReferenceCommand:
+            if type(line) == ReferenceCommand and line.active:
                 if line.reference is not None:
                     if line.reference.check_loop(checked[:]):
                         return True
@@ -272,12 +356,33 @@ class ChunkDictionary:
 
             inIfdef = False
             waitingForIfdef = False
+            conditionalStack = []
 
             while True:
                 line = f.readline()
                 if not line: break
                 line = line.strip()
                 if len(line) == 0: continue
+
+                conditional = _parse_conditional(line)
+                if conditional is not None:
+                    name, rest = conditional
+                    _update_conditionals(name, rest, conditionalStack, VERSION_DEFINES)
+
+                    if not chunkHasEnded:
+                        currentChunk.lines.append(line)
+
+                    # Preserve the original chunk-boundary behaviour
+                    if line.startswith("#if"):
+                        inIfdef = True
+                    elif line.startswith("#endif"):
+                        inIfdef = False
+                        if waitingForIfdef:
+                            # Chunk had ended and was waiting for the conditional to close
+                            chunkHasEnded = True
+                    continue
+
+                active = conditionalStack[-1][2] if conditionalStack else True
 
                 # Check if line is a label
                 if line[0] == ".":
@@ -298,18 +403,10 @@ class ChunkDictionary:
                         continue
 
                 if not chunkHasEnded:
-                    if line.startswith("#if"):
-                        inIfdef = True
-                    elif line.startswith("#endif"):
-                        inIfdef = False
-                        if waitingForIfdef:
-                            # Chunk had ended and was waiting for #ifdef to be closed
-                            chunkHasEnded = True
-                    if currentChunk.add_line(line):
+                    if currentChunk.add_line(line, active):
                         # End command found
                         if inIfdef:
-                            # Currently waiting on #ifdef to be resolved
-                            # Terminate chunk when resolved
+                            # Currently waiting on a conditional to be resolved
                             waitingForIfdef = True
                         else:
                             chunkHasEnded = True
@@ -374,10 +471,10 @@ class ChunkDictionary:
         self.bankTable = []
         mainChunk = self.dictionary[ENTRY_CHUNK]
         for line in mainChunk.lines:
-            if line_is_command(line, "seq_startchannel"):
+            if line_is_command(line, "seq_startchannel") and line.active:
                 # Find channel table
                 for chnlLine in line.reference.lines:
-                    if line_is_command(chnlLine, "chan_setdyntable"):
+                    if line_is_command(chnlLine, "chan_setdyntable") and chnlLine.active:
                         tableChunk = chnlLine.reference
                         break
                 else:
@@ -397,7 +494,7 @@ class ChunkDictionary:
     def get_sound_ref_from_channel(self, tableChunk, soundID, replaceChunk=None):
         i = 0
         for line in tableChunk.lines:
-            if line_is_command(line, "sound_ref"):
+            if line_is_command(line, "sound_ref") and line.active:
                 if i == soundID:
                     oldChunk = line.reference
                     if replaceChunk is not None:
@@ -410,7 +507,7 @@ class ChunkDictionary:
     def get_all_sound_refs_from_channel(self, tableChunk):
         soundRefs = []
         for line in tableChunk.lines:
-            if line_is_command(line, "sound_ref"):
+            if line_is_command(line, "sound_ref") and line.active:
                 soundRefs.append(line.reference)
         return soundRefs
 
@@ -445,7 +542,7 @@ class ChunkDictionary:
         redcoins = False
         secrets = False
         for line in tableChunk.lines:
-            if line_is_command(line, "sound_ref"):
+            if line_is_command(line, "sound_ref") and line.active:
                 i += 1
                 if i > soundID:
                     if not redcoins and line.reference.name == ".sound_menu_collect_red_coin":
@@ -459,17 +556,27 @@ class ChunkDictionary:
     def delete_sound_ref(self, channelID, soundID):
         tableChunk = self.bankTable[channelID].table
         oldChunk = self.get_sound_ref_from_channel(tableChunk, soundID)
+        if oldChunk is None:
+            return
 
-        oldChunk.parents.remove(tableChunk)
-        tableChunk.children.remove(oldChunk)
-
-        # Delete line of channel table that contained the sound reference
+        # Delete the active sound_ref line that corresponds to this sound ID
+        lineToRemove = None
         i = 0
         for line in tableChunk.lines:
-            if line_is_command(line, "sound_ref"):
+            if line_is_command(line, "sound_ref") and line.active:
                 if i == soundID:
-                    tableChunk.lines.remove(line)
+                    lineToRemove = line
+                    break
                 i += 1
+
+        if lineToRemove is None:
+            return
+
+        tableChunk.lines.remove(lineToRemove)
+        if tableChunk in oldChunk.parents:
+            oldChunk.parents.remove(tableChunk)
+        if oldChunk in tableChunk.children:
+            tableChunk.children.remove(oldChunk)
 
         self.fix_hardcoded_ids(tableChunk, soundID, -1)
         # If chunk has no references left, delete it
@@ -483,9 +590,21 @@ class ChunkDictionary:
         newChunk.lines.append(ReferenceCommand(get_command_id("chan_end")))
         self.dictionary[chunkName] = newChunk
 
-        # Insert new sound_ref line into channel table
+        # Insert new sound_ref line into the active branch of the channel table
+        activeRefIndexes = []
+        for i, line in enumerate(tableChunk.lines):
+            if line_is_command(line, "sound_ref") and line.active:
+                activeRefIndexes.append(i)
+
+        if soundID < len(activeRefIndexes):
+            lineIndex = activeRefIndexes[soundID]
+        elif activeRefIndexes:
+            lineIndex = activeRefIndexes[-1] + 1
+        else:
+            lineIndex = len(tableChunk.lines)
+
         newLine = ReferenceCommand(get_command_id("sound_ref"), None, newChunk)
-        tableChunk.lines.insert(soundID, newLine)
+        tableChunk.lines.insert(lineIndex, newLine)
         tableChunk.add_child(newChunk)
 
         self.fix_hardcoded_ids(tableChunk, soundID, 1)
@@ -536,7 +655,7 @@ class ChunkDictionary:
                 continue
             for line in chunk.lines:
                 if type(line) == InstrCommand:
-                    if line.bank == bank and line.instrument >= inst:
+                    if line.active and line.bank == bank and line.instrument >= inst:
                         line.instrument += shift
 
     def delete_instrument(self, bank, inst):

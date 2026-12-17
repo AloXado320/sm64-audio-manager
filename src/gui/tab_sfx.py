@@ -1,3 +1,4 @@
+import math
 from dataclasses import dataclass
 
 from Qt.QtWidgets import *
@@ -151,6 +152,19 @@ class ImportSfxTab(MainTab):
 
         previewLayout = new_widget(optionsLayout, QHBoxLayout)
         previewLayout.addWidget(QLabel(text="Preview:"))
+        self.sfxPreviewLength = QDoubleSpinBox()
+        self.sfxPreviewLength.setRange(0.1, 30.0)
+        self.sfxPreviewLength.setDecimals(1)
+        self.sfxPreviewLength.setSingleStep(0.1)
+        self.sfxPreviewLength.setValue(5.0)
+        self.sfxPreviewLength.setSuffix(" s")
+        self.sfxPreviewLength.setToolTip("Maximum preview length in seconds")
+        previewLayout.addWidget(self.sfxPreviewLength)
+        self.sfxAutoLength = QCheckBox(text="Detect length")
+        self.sfxAutoLength.setToolTip("Set the preview length from the selected sound's layer_note1 delays (a release tail is added during preview)")
+        self.sfxAutoLength.stateChanged.connect(self.update_sfx_preview_length)
+        previewLayout.addWidget(self.sfxAutoLength)
+        previewLayout.addStretch(1)
         self.sfxPlayButton = QPushButton(text="Play")
         self.sfxPlayButton.clicked.connect(self.play_sfx_preview)
         previewLayout.addWidget(self.sfxPlayButton)
@@ -461,6 +475,102 @@ class ImportSfxTab(MainTab):
             self.clear_info_message()
 
 
+    # Update the preview length when auto-detection is toggled
+    def update_sfx_preview_length(self, *args):
+        auto = self.sfxAutoLength.isChecked()
+        self.sfxPreviewLength.setEnabled(not auto)
+        if not auto:
+            return
+
+        length = self.detect_sfx_length()
+        if length is not None:
+            self.sfxPreviewLength.setValue(length)
+
+
+    # Estimate the sound length from the layer_note1 delays of its layers
+    def detect_sfx_length(self):
+        if self.selectedChunk is None:
+            return None
+
+        layers = []
+        for line in self.selectedChunk.lines:
+            if line_is_command(line, "chan_setlayer") and line.active and line.reference is not None:
+                if line.reference.type == CHUNK_TYPE_LAYER and line.reference not in layers:
+                    layers.append(line.reference)
+
+        if not layers:
+            for child in self.selectedChunk.children:
+                if child.type == CHUNK_TYPE_LAYER and child not in layers:
+                    layers.append(child)
+
+        if not layers:
+            return None
+
+        maxTicks = max((self.layer_note_ticks(layer) for layer in layers), default=0)
+        if maxTicks <= 0:
+            return None
+
+        seconds = maxTicks / self.sequence_ticks_per_second()
+        # Round up so the preview does not cut off the final note
+        return max(0.1, math.ceil(seconds * 10.0) / 10.0)
+
+
+    # Approximate the sequence tick rate used by the US audio engine
+    def sequence_ticks_per_second(self):
+        bpm = 120
+        mainChunk = self.chunkDictionary.dictionary.get("sequence_start")
+        if mainChunk is not None:
+            for line in mainChunk.lines:
+                if type(line) == str and line.startswith("seq_settempo"):
+                    parts = line.split()
+                    if len(parts) >= 2:
+                        try:
+                            bpm = int(parts[1], 0)
+                        except ValueError:
+                            pass
+                    break
+
+        # US PC audio: ~4 updates per 60 Hz frame, internal tempo = BPM * 48,
+        # and gTempoInternalToExternal is about 14356.
+        return max(1.0, bpm * 48.0 * 240.0 / 14356.0)
+
+
+    # Sum the layer_note1 delays in one layer, following layer calls
+    def layer_note_ticks(self, chunk, checked=None):
+        if checked is None:
+            checked = []
+        if chunk in checked:
+            return 0
+        checked.append(chunk)
+
+        ticks = 0
+        referencedLayers = set()
+        for line in chunk.lines:
+            if type(line) == str and line.startswith("layer_note1"):
+                parts = line.split(",")
+                if len(parts) >= 2:
+                    try:
+                        ticks += int(parts[1].strip(), 0)
+                    except ValueError:
+                        pass
+            elif type(line) == ReferenceCommand and line.active:
+                commandName = referenceCommands[line.commandID][0]
+                if line.reference is None:
+                    continue
+                if commandName == "layer_call":
+                    ticks += self.layer_note_ticks(line.reference, checked)
+                    referencedLayers.add(line.reference)
+                elif commandName == "layer_jump":
+                    # Looping layer: count one pass but do not follow the jump
+                    referencedLayers.add(line.reference)
+
+        for child in chunk.children:
+            if child not in referencedLayers and child.type == CHUNK_TYPE_LAYER:
+                ticks += self.layer_note_ticks(child, checked)
+
+        return ticks
+
+
     # Preview the selected sound effect through libaseq
     def play_sfx_preview(self):
         item = self.sfxList.currentItem()
@@ -482,7 +592,8 @@ class ImportSfxTab(MainTab):
         QApplication.setOverrideCursor(WAIT_CURSOR)
         QApplication.processEvents()
         try:
-            self.sfxPreview.play(self.decomp, bank, item.sfxListEntry.sfxID, priority, flags)
+            self.sfxPreview.play(self.decomp, bank, item.sfxListEntry.sfxID, priority, flags,
+                                 seconds=self.sfxPreviewLength.value())
         except Exception as e:
             self.sfxPreview.stop()
             self.set_info_message("Error: " + str(e), COLOR_RED)
@@ -533,6 +644,8 @@ class ImportSfxTab(MainTab):
 
         self.toggle_all_options()
         self.update_sound_name()
+        if hasattr(self, "sfxAutoLength") and self.sfxAutoLength.isChecked():
+            self.update_sfx_preview_length()
 
 
     # Reload the sound effect list widget

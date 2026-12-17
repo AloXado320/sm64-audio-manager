@@ -287,7 +287,6 @@ class SfxPreview(_WavPreview):
         discrete = bool(flags & 0x80)
 
         total = 0
-        finished = False
         with wave.open(path, "wb") as out:
             out.setnchannels(2)
             out.setsampwidth(2)
@@ -298,12 +297,11 @@ class SfxPreview(_WavPreview):
                 out.writeframesraw(engine.render(chunk))
                 total += chunk
                 if discrete and not engine.sound_active(bank):
-                    finished = True
                     break
 
-            if finished:
-                while tailFrames > 0:
-                    chunk = min(frameSize, tailFrames)
-                    out.writeframesraw(engine.render(chunk))
-                    total += chunk
-                    tailFrames -= chunk
+            # Always include a short release tail so envelopes are not cut off
+            while tailFrames > 0:
+                chunk = min(frameSize, tailFrames)
+                out.writeframesraw(engine.render(chunk))
+                total += chunk
+                tailFrames -= chunk

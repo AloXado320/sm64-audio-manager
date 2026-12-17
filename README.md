@@ -49,8 +49,10 @@ Finally, to be able to use the sound effect ingame, it must have at least one de
 ### Sound effect list:
 * Select the currently focused sound effect from the list on the left of the window.
 * You can double-click a sound effect to rename it.
+* The list follows the active US branch of `#ifdef` blocks in `00_sound_player.s`, so version-specific entries are not shown twice.
 ### Preview:
 * Select a sound effect and press **Play** to preview it, or **Stop** to stop the preview.
+* **Preview** sets the maximum preview length in seconds. Tick **Detect length** to fill it automatically from the selected sound's `layer_note1` delays. A short release tail is added when previewing.
 * The preview assembles `sound/sequences/00_sound_player.s` with `seq_encoder.py` and renders it through libaseq, so it uses the same native library as the Music tab (see the Music tab section for where to place it). It uses the first define's bank, priority and flags; if the sound has no defines, it uses the channel's first bank and derives the discrete flag from whether the sound loops.
 ### Add/remove sound entries:
 * **Insert below/above**: Creates a new sound effect in the currently selected channel.
