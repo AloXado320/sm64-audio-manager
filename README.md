@@ -6,7 +6,7 @@ This is a GUI and command line tool for importing and managing instruments, soun
 
 ## How to Open
 
-The first launch creates a Python virtual environment and installs the dependencies. Later launches reuse that environment, so they start much faster.
+The first launch creates a Python virtual environment and installs the dependencies. Later launches reuse that environment, so they start much faster. The window can be resized down to 800x600; tabs with more options scroll when they do not fit.
 
 ### Windows
 
@@ -49,6 +49,9 @@ Finally, to be able to use the sound effect ingame, it must have at least one de
 ### Sound effect list:
 * Select the currently focused sound effect from the list on the left of the window.
 * You can double-click a sound effect to rename it.
+### Preview:
+* Select a sound effect and press **Play** to preview it, or **Stop** to stop the preview.
+* The preview assembles `sound/sequences/00_sound_player.s` with `seq_encoder.py` and renders it through libaseq, so it uses the same native library as the Music tab (see the Music tab section for where to place it). It uses the first define's bank, priority and flags; if the sound has no defines, it uses the channel's first bank and derives the discrete flag from whether the sound loops.
 ### Add/remove sound entries:
 * **Insert below/above**: Creates a new sound effect in the currently selected channel.
 * **Delete**: Fully deletes the currently selected sound effect and its defines.

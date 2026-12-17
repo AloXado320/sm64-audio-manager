@@ -78,7 +78,7 @@ class MusicTab(MainTab):
         groupLayout = QVBoxLayout()
         group.setLayout(groupLayout)
 
-        grid = new_widget(groupLayout, QGridLayout, alignment=ALIGN_HCENTER)
+        grid = new_widget(groupLayout, QGridLayout)
 
         # Sequence name
         grid.addWidget(QLabel(text="Sequence name:"), 0, 0, alignment=ALIGN_RIGHT)
@@ -168,7 +168,7 @@ class MusicTab(MainTab):
         nameFrame.setLayout(nameLayout)
         layout.addWidget(nameFrame)
 
-        grid = new_widget(nameLayout, QGridLayout, alignment=ALIGN_HCENTER)
+        grid = new_widget(nameLayout, QGridLayout)
 
         # Sequence name
         grid.addWidget(QLabel(text="Sequence name:"), 0, 0, alignment=ALIGN_RIGHT)

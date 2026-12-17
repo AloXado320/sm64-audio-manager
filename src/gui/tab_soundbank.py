@@ -26,7 +26,7 @@ class SoundbankTab(MainTab):
 
         self.soundbankList = QTreeWidget()
         self.soundbankList.setHeaderHidden(True)
-        self.soundbankList.setFixedWidth(250)
+        self.soundbankList.setFixedWidth(200)
         self.layout.addWidget(self.soundbankList)
         self.layout.setStretchFactor(self.soundbankList, 0)
         vsb = QScrollBar(ORIENTATION_VERTICAL)
@@ -37,7 +37,16 @@ class SoundbankTab(MainTab):
         self.soundbankList.itemChanged.connect(self.tree_item_changed)
         self.soundbankList.itemSelectionChanged.connect(self.inst_selection_changed)
 
-        optionsLayout = new_widget(self.layout, QVBoxLayout, spacing=5)
+        optionsContent = QWidget()
+        optionsLayout = QVBoxLayout()
+        optionsLayout.setContentsMargins(8, 8, 8, 8)
+        optionsLayout.setSpacing(5)
+        optionsContent.setLayout(optionsLayout)
+        optionsScroll = QScrollArea()
+        optionsScroll.setWidgetResizable(True)
+        optionsScroll.setFrameShape(FRAME_NO_FRAME)
+        optionsScroll.setWidget(optionsContent)
+        self.layout.addWidget(optionsScroll, 1)
 
         addEntriesLabel = QLabel(text="Add/remove instruments:")
         optionsLayout.addWidget(addEntriesLabel)

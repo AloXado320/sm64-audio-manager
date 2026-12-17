@@ -206,6 +206,7 @@ def change_decomp_folder():
 window = MainWindow()
 window.setWindowTitle("SM64 Audio Manager")
 window.resize(950, 650)
+window.setMinimumSize(800, 600)
 # Set icon
 icon = QIcon()
 icon.addFile("src/gui/icon.ico", QtCore.QSize(32, 32))

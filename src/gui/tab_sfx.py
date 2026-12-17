@@ -14,6 +14,7 @@ from sfx import *
 from seq00 import *
 from soundbank import *
 from aiff import *
+from seq_preview import SfxPreview
 
 bankNames = (
     "Action",
@@ -123,7 +124,7 @@ class ImportSfxTab(MainTab):
 
         self.sfxList = QTreeWidget()
         self.sfxList.setHeaderHidden(True)
-        self.sfxList.setFixedWidth(250)
+        self.sfxList.setFixedWidth(200)
 
 
         self.load_sfx_list()
@@ -136,8 +137,27 @@ class ImportSfxTab(MainTab):
         # Create the scrollbar for the sound effect list
         vsb = QScrollBar(ORIENTATION_VERTICAL)
         self.sfxList.setVerticalScrollBar(vsb)
-    
-        optionsLayout = new_widget(self.layout, QVBoxLayout, spacing=5)
+
+        optionsContent = QWidget()
+        optionsLayout = QVBoxLayout()
+        optionsLayout.setContentsMargins(8, 8, 8, 8)
+        optionsLayout.setSpacing(5)
+        optionsContent.setLayout(optionsLayout)
+        optionsScroll = QScrollArea()
+        optionsScroll.setWidgetResizable(True)
+        optionsScroll.setFrameShape(FRAME_NO_FRAME)
+        optionsScroll.setWidget(optionsContent)
+        self.layout.addWidget(optionsScroll, 1)
+
+        previewLayout = new_widget(optionsLayout, QHBoxLayout)
+        previewLayout.addWidget(QLabel(text="Preview:"))
+        self.sfxPlayButton = QPushButton(text="Play")
+        self.sfxPlayButton.clicked.connect(self.play_sfx_preview)
+        previewLayout.addWidget(self.sfxPlayButton)
+        self.sfxStopButton = QPushButton(text="Stop")
+        self.sfxStopButton.clicked.connect(self.stop_sfx_preview)
+        previewLayout.addWidget(self.sfxStopButton)
+        previewLayout.addStretch(1)
 
         addEntriesLabel = QLabel(text="Add/remove sound entries:")
         optionsLayout.addWidget(addEntriesLabel)
@@ -157,6 +177,7 @@ class ImportSfxTab(MainTab):
 
         optionsLayout.addStretch(1)
 
+        self.sfxPreview = SfxPreview(self, self.sfx_preview_state_changed)
         self.toggleRequiresChannel = (soundFrame, addEntriesLabel)
         self.toggleRequiresSound = (defineFrame, soundDefinesLabel, self.deleteButton, editFrame, editLabel)
         self.toggle_all_options()
@@ -424,6 +445,60 @@ class ImportSfxTab(MainTab):
     def toggle_all_options(self):
         self.toggle_options(self.toggleRequiresChannel, self.selectedChannel is not None)
         self.toggle_options(self.toggleRequiresSound, self.selectedChunk is not None)
+        if hasattr(self, "sfxPreview"):
+            self.update_preview_buttons(self.sfxPreview.is_playing())
+
+
+    def update_preview_buttons(self, playing):
+        selected = self.selectedChunk is not None
+        self.sfxPlayButton.setEnabled(selected and not playing)
+        self.sfxStopButton.setEnabled(selected and playing)
+
+
+    def sfx_preview_state_changed(self, playing):
+        self.update_preview_buttons(playing)
+        if not playing and self.infoLabel.text() == "Playing preview...":
+            self.clear_info_message()
+
+
+    # Preview the selected sound effect through libaseq
+    def play_sfx_preview(self):
+        item = self.sfxList.currentItem()
+        if item is None or not hasattr(item, "sfxListEntry") or self.selectedChunk is None:
+            return
+
+        if self.currentDefines:
+            bank = self.currentDefines[0][4]
+            priority = self.currentDefines[0][1]
+            flags = evaluate_sound_flags(self.currentDefines[0][2])
+        else:
+            bank = self.selectedChannel.banks[0]
+            priority = 0x80
+            flags = 0 if self.selectedChunk.check_loop() else 0x80
+
+        self.clear_info_message()
+        self.set_info_message("Rendering preview...", COLOR_WHITE)
+
+        QApplication.setOverrideCursor(WAIT_CURSOR)
+        QApplication.processEvents()
+        try:
+            self.sfxPreview.play(self.decomp, bank, item.sfxListEntry.sfxID, priority, flags)
+        except Exception as e:
+            self.sfxPreview.stop()
+            self.set_info_message("Error: " + str(e), COLOR_RED)
+            self.update_preview_buttons(False)
+            return
+        finally:
+            QApplication.restoreOverrideCursor()
+
+        self.set_info_message("Playing preview...", COLOR_GREEN)
+        self.update_preview_buttons(True)
+
+
+    def stop_sfx_preview(self):
+        self.sfxPreview.stop()
+        self.clear_info_message()
+        self.update_preview_buttons(False)
 
     # Determine default name for sound based on selected chunk
     def update_sound_name(self):
@@ -441,6 +516,8 @@ class ImportSfxTab(MainTab):
 
     # When a new sequence is selected, update some of the info on the right
     def sfxlist_selection_changed(self):
+        if hasattr(self, "sfxPreview"):
+            self.sfxPreview.stop()
         item = self.sfxList.currentItem()
         if not hasattr(item, 'sfxListEntry'):
             # Channel selected

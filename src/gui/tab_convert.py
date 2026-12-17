@@ -14,9 +14,21 @@ class ConvertAudioTab(MainTab):
         self.numChannels = 0
 
         self.layout = QVBoxLayout()
-        self.setLayout(self.layout)
         self.layout.setContentsMargins(0, 0, 0, 0)
         self.layout.setSpacing(0)
+
+        # Make the page scrollable so it still fits at 800x600
+        outerLayout = QVBoxLayout()
+        outerLayout.setContentsMargins(0, 0, 0, 0)
+        self.setLayout(outerLayout)
+        optionsContent = QWidget()
+        optionsContent.setLayout(self.layout)
+        optionsScroll = QScrollArea()
+        optionsScroll.setWidgetResizable(True)
+        optionsScroll.setFrameShape(FRAME_NO_FRAME)
+        optionsScroll.setWidget(optionsContent)
+        outerLayout.addWidget(optionsScroll)
+
         self.layout.addStretch(2)
 
         # Line 1: Select sfx
